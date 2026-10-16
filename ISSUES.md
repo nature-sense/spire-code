@@ -5107,3 +5107,100 @@ and deliberately: there the six questions are **filled fields**, not a list the 
 it empty" rule has no free-form count that can drift — the same restructuring there would be a solution
 without a measured problem.
 
+## 12. Unimplemented SHT20 / SPS30 driver functions (`spire-idf`)
+
+The two I²C sensor drivers in `spire-idf` shipped with part of their device's protocol deliberately
+unwritten — said so in each driver's own header comment, and tracked here so the gap is not
+forgotten. Both bodies of work are *config and maintenance* rather than measurement, which is the
+reason each was the part left: reading the sensor is the whole of what the firmware needs today.
+
+**SHT20** (`spire-idf/components/sht20`). Implemented: hold-master measurement (`0xE3` temperature,
+`0xE5` humidity — command and three-byte reply in one exchange) and the user-register read
+(`0xE7`). Missing:
+
+- **no-hold measurement** `0xF3` (temperature) and `0xF5` (humidity) — the same two readings in
+  no-hold mode, where the command and the reply are **two** exchanges with a wait between them.
+  The `Bus` seam is three calls (`bus_write`, `bus_write_read`, `bus_read`) and deliberately has no
+  delay to wait with, so this is a new seam method before it is a new command word.
+- **`0xE6` write user register** — the write counterpart of the `0xE7` read.
+- **the config surface** — resolution, on-chip heater, OTP reload: the fields that register carries.
+
+**SPS30** (`spire-idf/components/sps30`). Implemented: start/stop (`0x0010` + `0x0300`, `0x0104`),
+data-ready (`0x0202`), read measurement (`0x0300`) and read serial (`0xD033`). Missing:
+
+- **reset** `0xD304` — the 100 ms settle after it is not a measurement's wait.
+- **sleep** `0x1001` / **wake** `0x1103` — firmware 2.0 or newer only.
+- **manual fan cleaning** `0x5607` — legal only while in measurement mode.
+- **auto-clean interval** read/write `0x8004` — 32-bit seconds; on FW < 2.2 the reported value does
+  not refresh until reset.
+- **device status register** `0xD206` — the fan/laser error and fan-speed-warning bits.
+- **firmware version** `0xD100`.
+
+Command words are the datasheet's, cross-checked against Sensirion's `embedded-sps` driver.
+
+## 13. The device drivers the boards still need (`spire-idf`)
+
+`spire-idf` ships eight device drivers — `sht20`, `sps30`, `bm8563`, `axp2101`, `bmi270`, `st7789`,
+`ili9342` and `ft6336` — beside the algorithm `rolling_average` and the LVGL bridge `lvgl_display`. Set
+against the boards the project has written facts for, they cover the CoreS3's **panel, touch panel,
+clock, power-management IC and IMU**: five of the twelve parts its `devices:` block puts on a wire (its
+thirteenth entry, `nvram`, is the S3's own flash, not a part on a bus). The other seven are unwritten,
+and the sibling boards each carry a part with no driver either.
+Read off the `boards/*.yaml` facts files, the gap is (a `—` in the last column is a part still
+unwritten, as it means elsewhere in this file):
+
+| board | part | `role` | bus | driver today |
+| ----- | ---- | ------ | --- | ------------ |
+| CoreS3 | ILI9342C | `media.display` | SPI | `ili9342` |
+| CoreS3 | FT6336 | `media.touch` | I²C `0x38` | `ft6336` |
+| CoreS3 | BM8563 | `timekeeping.rtc` | I²C `0x51` | `bm8563` |
+| CoreS3 | AXP2101 | `power.pmu` | I²C `0x34` | `axp2101` |
+| CoreS3 | BMI270 | `sensing.imu` | I²C `0x69` | `bmi270` |
+| CoreS3 | BMM150 | `sensing.magnetometer` | I²C `0x10` | — |
+| CoreS3 | LTR553 | `sensing.proximity` | I²C `0x23` | — |
+| CoreS3 | AW9523B | `io.expander` | I²C `0x58` | — (`esp_io_expander_aw9523` in the demo) |
+| CoreS3 | AW88298 | `media.audio` out | I²S `0x36` | — |
+| CoreS3 | ES7210 | `media.audio` in | I²S `0x40` | — |
+| CoreS3 | GC0308 | `media.camera` | DVP `0x21` | — |
+| CoreS3 | microSD | `storage.sd` | SPI | — (ESP-IDF `sdspi`) |
+| Station | MPU6886 | `sensing.imu` | I²C `0x68` | — |
+| Station | AXP192 | `power.pmu` | I²C `0x34` | — the library has the **AXP2101**, not this part |
+| Station | INA3221 ×2 | `power.monitor` | I²C `0x40`/`0x41` | — |
+| Station | SK6812 ×7 | `io.led` | single wire | — |
+| Atom S3 Lite | WS2812 | `io.led` | single wire | — |
+| Core Ink | e-paper panel | `media.display` | SPI | — |
+
+**Which the library writes, and which it depends on.** The policy already stated (`ISSUES.md` §11,
+*"Step 5 landed — one driver, and the policy that decides when to write one"*, and `SPIRE.md`) splits
+the table cleanly: a *driver* is one chip, board-neutral, driven through the three-call bus seam and
+testable against a fake, written only for a part the library wants to own.
+
+- **Write, as drivers.** The parts whose shape is the one already written: the I²C `BMM150` and
+  `LTR553` (CoreS3), `MPU6886`, `AXP192` and `INA3221` (Station), and the single-wire addressable LEDs
+  (`WS2812` on the Atom, `SK6812` on the Station). Each is a register or packet protocol with a fake
+  bus's worth of surface, exactly like `sht20` and `bm8563`.
+- **Depend, do not write.** `AW88298`, `ES7210` and `GC0308` are reached through a codec or camera
+  framework (`esp_codec_dev`, `esp_video`) rather than a register seam, and the whole of the P4-NANO
+  insect trap — `ST7701`, `GT911`, its camera, the `ES8311` codec and the `esp-dl` detector — is
+  published components, the "none of those is a component this project writes" the *published*
+  section already settled. The CoreS3's `AW9523B` sits exactly on that line: the demo fetches
+  `esp_io_expander_aw9523`, and its `idf_component.yml` says why — "a board's bring-up, not the
+  library's product" — so promoting it to a driver is a decision rather than an oversight.
+- **Not a driver at all.** The microSD is ESP-IDF's own `sdspi`/`sdmmc`, and `nvram` is a runtime, not
+  a part on a wire.
+
+**Next in line.** The `BMI270` landed first of the eight, in the shape §11 predicts: `probe` against its
+chip ID, a `read` of the six axes, and a fake bus. Its one decision of its own is the one this list is
+about — the full scale is a *setting*, so it reads the range registers rather than trusting the reset
+default, and refuses to read at all rather than scale by a range it does not know. It is also where the
+line between **reading** and **configuring** is worth saying out loud for an IMU: bringing the part up —
+power mode, ranges, and Bosch's configuration file — is the board's, so a part that was never brought up
+answers `probe` and reads *still*. The CoreS3 still has no magnetometer, so the next driver is
+**`BMM150`** — the CoreS3 being the board the demo proves and the board two of the three named
+applications run on — and `LTR553` follows it. On the Station the sharpest gap is **`AXP192`**, because it
+shares a *role* with `axp2101` while being a different part — the case that shows a role is not a chip,
+and why this list is kept per-part rather than per-capability.
+
+Command words and identity registers are the datasheets'; the buses and addresses are the boards'
+`devices:` blocks and are not restated here.
+
