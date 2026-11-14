@@ -2,15 +2,17 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
-/// The one thing a project type needs before it exists: **a name, and somewhere to put it**.
+/// The one thing a project type needs before it exists: **a name, and somewhere to put it** — except
+/// for an ESP-IDF **application**, which starts with the file that says what it *is*.
 ///
 /// Not a wizard. The type was decided by the row that opened this, and asking again would be the
 /// tree of questions the flat list replaced. What is left is a name and a location — and the location
 /// is not even asked when the folder is already open, because an empty project being given a shape
-/// knows where it lives. An ESP-IDF **application** gets a step more, because its product is a
-/// **composition**: name it, choose where it goes and which library it builds against, then hand it
-/// the `composition.spire` that *is* the design — reviewed before any of it is written. There is no
-/// model in that step: a design is a file a person writes or edits.
+/// knows where it lives. An ESP-IDF **application** is the one type whose product is a
+/// **composition**, so its first step is the `composition.spire` that *is* the design: open it,
+/// review it, and only then say what it is called, where it goes and which library it builds
+/// against. There is no model in that step: a design is a file a person writes or edits, and the
+/// prose that explains it lives in that file.
 struct CreateProjectSheet: View {
     @Environment(SpireBridge.self) private var bridge
     @Environment(AppTheme.self) private var theme
@@ -49,9 +51,10 @@ struct CreateProjectSheet: View {
     @State private var library: String?
 
     /// Where the wizard is. Every other type goes form → created; an ESP-IDF **application** goes
-    /// form → review → created, because its composition is read and confirmed *before* the tree it
+    /// open → review → created, because its composition is read and confirmed *before* the tree it
     /// describes exists. That ordering is the whole point: a person says yes to a decomposition rather
-    /// than to a pile of generated code.
+    /// than to a pile of generated code — so the file comes first, and the name and the place are what
+    /// it is given on the review screen.
     ///
     /// Not `private`: the primary button's rule is a pure function of the stage, and it is pinned by a
     /// test — see [`primaryEnabled`], which is where the rule that used to be missing lives.
@@ -173,9 +176,30 @@ struct CreateProjectSheet: View {
 
             switch stage {
             case .form:
+                // **An application starts with the file.** The composition *is* the design; the name
+                // and the place are what it is *given*, so they are asked for on the review screen,
+                // beside the Create button they enable. Every other type has no design and keeps the
+                // plain form.
+                if isApplication {
+                    loadCompositionField
+                } else {
+                    nameField
+                    if fixedLocation == nil { locationField }
+                    if let root = resolvedRoot, nameIsValid {
+                        Text("Creates \(root)")
+                            .font(.caption2)
+                            .foregroundStyle(theme.textTertiary)
+                            .lineLimit(2)
+                            .truncationMode(.middle)
+                    }
+                }
+            case .review:
+                // **What it is called, and where it goes.** The file came first, so these are the
+                // review screen's: the root the Create button needs is filled in on the same page
+                // that offers it, rather than gating the open and stranding the review.
                 nameField
                 if fixedLocation == nil { locationField }
-                if isApplication { libraryField }
+                libraryField
                 if let root = resolvedRoot, nameIsValid {
                     Text("Creates \(root)")
                         .font(.caption2)
@@ -183,8 +207,6 @@ struct CreateProjectSheet: View {
                         .lineLimit(2)
                         .truncationMode(.middle)
                 }
-                if isApplication { loadCompositionField }
-            case .review:
                 // **Where the design came from.** A person confirming a decomposition is told which file
                 // it arrived through — that file is the thing to edit if they disagree with any of it.
                 if let loadedComposition {
@@ -205,7 +227,7 @@ struct CreateProjectSheet: View {
                             + "\(design.componentsToWrite.count) component"
                             + (design.componentsToWrite.count == 1 ? "" : "s")
                             + ": \(design.componentsToWrite.map(\.id).joined(separator: ", ")). "
-                            + "Send the design back to choose one, or add it before the build."
+                            + "Choose the library above — this design's components are written into it."
                     )
                     .font(.caption2)
                     .foregroundStyle(.orange)
@@ -298,7 +320,6 @@ struct CreateProjectSheet: View {
         .padding(20)
         .frame(width: isApplication ? 560 : 460)
         .background(theme.background)
-        .onAppear { nameFocused = true }
     }
 
     // MARK: - The form
@@ -310,6 +331,9 @@ struct CreateProjectSheet: View {
                 .textFieldStyle(.roundedBorder)
                 .focused($nameFocused)
         }
+        // Focused wherever the field appears — the plain form, and the review screen an application
+        // reaches after opening its composition, where the name is the first thing still missing.
+        .onAppear { nameFocused = true }
     }
 
     private var locationField: some View {
@@ -346,15 +370,15 @@ struct CreateProjectSheet: View {
     }
 
 
-    /// **The design**: the `composition.spire` a person wrote.
+    /// **Step one of an application**: the `composition.spire` a person wrote.
     ///
     /// This is the only door into an application's design, and it is a *file* — the same file the
     /// scaffold writes and a project is edited through, so opening it and reviewing it is the same
     /// review, by the same rules the core reads a project's own file by. There is no model in this
     /// step: nothing is designed, because the design is written down.
     ///
-    /// The library field above still applies: a composition that writes components writes them into a
-    /// library, and this is where it is named.
+    /// Nothing has to be filled in first. The name, the place and the library are asked for on the
+    /// review screen this lands on — where the Create button they enable is on the same page.
     private var loadCompositionField: some View {
         VStack(alignment: .leading, spacing: 6) {
             SectionHeading("Composition")
@@ -366,20 +390,18 @@ struct CreateProjectSheet: View {
                     .truncationMode(.middle)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Open…") { loadComposition() }
-                    // **The same rule as the primary button**, for the same reason: the review step has
-                    // no location field, so a composition opened before the project has a name and a
-                    // place would land on a Create button that can never enable.
-                    .disabled(!canCreate)
+                    // **Not gated on the root.** The file is the design and it is what this sheet
+                    // asks for first; the name and the location are asked for on the review screen
+                    // it lands on, so there is no review Create button left stranded.
+                    .disabled(isCreating)
             }
             Text(
-                canCreate
-                    ? "A `composition.spire` — the file the scaffold writes and a person edits. "
-                        + "Opening one goes straight to its review, before any of it is written."
-                    : "Name the project and choose where it goes first: the review step has no "
-                        + "location field."
+                "A `composition.spire` — the file the scaffold writes and a person edits. "
+                    + "Opening one goes straight to its review, where the project is named and "
+                    + "given a place before any of it is written."
             )
             .font(.caption2)
-            .foregroundStyle(canCreate ? theme.textTertiary : theme.textSecondary)
+            .foregroundStyle(theme.textTertiary)
             .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -533,11 +555,11 @@ struct CreateProjectSheet: View {
 
     /// The primary button's rule, as a **pure function** — `false` disables it.
     ///
-    /// The form needs **somewhere to put the project**, not only a composition to open, and that is
-    /// the half that was missing: a composition opened with no location chosen landed on the *review*
-    /// screen — which has no location field — whose Create button could never enable. Naming the rule
-    /// here and requiring the root *before* reviewing makes the two screens agree, instead of leaving a
-    /// person to discover the difference with a greyed-out button.
+    /// An application opens **first**: the button on the form is "Open a composition…" and it is
+    /// always available, because the file is the design and there is nothing to fill in before it.
+    /// The name and the location are asked for on the **review** screen — the same page as the Create
+    /// button they enable — so the rule that used to be the form's (require the root before opening,
+    /// because a review with no location field could never be created) is now the review's.
     static func primaryEnabled(
         stage: Stage,
         isApplication: Bool,
@@ -547,7 +569,11 @@ struct CreateProjectSheet: View {
         if isCreating { return false }
         if !isApplication { return canCreate }
         switch stage {
-        case .form, .review:
+        case .form:
+            // No design yet: the button opens the panel, and the panel needs nothing from here.
+            return true
+        case .review:
+            // The design is opened; creating it needs a name and somewhere to put it.
             return canCreate
         default:
             return false

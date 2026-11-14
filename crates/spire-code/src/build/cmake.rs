@@ -11,7 +11,7 @@ use super::{BuildModuleMessage, BuildOptions, BuildOutput, ModuleCapability, Tes
 
 use super::generic_helpers::{parse_key_value, run_cmd};
 use crate::Actor;
-use spire_core::build_types::BuildMetadata;
+use spire_core::build_types::{BuildMetadata, ProjectStructure};
 
 /// Static CMake build module.
 pub struct CmakeBuildModule;
@@ -36,6 +36,22 @@ impl CmakeBuildModule {
         if let Ok(content) = std::fs::read_to_string(path.join("CMakeLists.txt")) {
             if let Some(structure) = crate::build::idf_projects::structure_from(&content) {
                 metadata.structure = structure;
+                // The chip an ESP-IDF **application** builds for is its **platform target**, and it
+                // is recorded here for the same reason the Meson analyzer records its
+                // `option('platform', …)` values: the analysis is where a cross-platform project
+                // states the platforms it builds for, and every reader — the dashboard's build
+                // action, the graph's `Platform` nodes, the router that needs the id to reach the
+                // `esp-idf` module — reads this field rather than re-deriving the chip for itself.
+                //
+                // Only an application names a chip. A component library is built *by* the
+                // application that depends on it, and its own `CMakeLists.txt` states a component,
+                // not a target — so it records none, even when a `sdkconfig` sits beside it.
+                if structure == ProjectStructure::IdfApplication {
+                    metadata.platform_targets =
+                        crate::build::idf_projects::declared_idf_target(path)
+                            .into_iter()
+                            .collect();
+                }
             }
         }
         Ok(metadata)
@@ -214,5 +230,73 @@ int main() {
                     .send(serde_json::json!({ "error": "cmake module CallTool not yet wired" }));
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An ESP-IDF application records the chip its tree declares as a **platform target** — the
+    /// same field a Meson project states `rpi5` in — which is what lets a dashboard build of a
+    /// project scaffolded in an earlier session route to `idf.py` without anyone naming a platform.
+    #[test]
+    fn an_idf_application_records_the_chip_it_declares() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        std::fs::write(
+            root.join("CMakeLists.txt"),
+            "cmake_minimum_required(VERSION 3.16)\n\
+             project(spire_test)\n\
+             set(SPIRE_PROJECT_STRUCTURE idf_application)\n\
+             include($ENV{IDF_PATH}/tools/cmake/project.cmake)\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("sdkconfig"), "CONFIG_IDF_TARGET=\"esp32s3\"\n").unwrap();
+
+        let meta = CmakeBuildModule::new().analyze(root).unwrap();
+
+        assert_eq!(meta.structure, ProjectStructure::IdfApplication);
+        assert_eq!(meta.platform_targets, vec!["esp32s3".to_string()]);
+    }
+
+    /// A component library names no chip: it is built *by* the application that depends on it, and
+    /// a `sdkconfig` beside it does not make it the thing that picks the target.
+    #[test]
+    fn an_idf_component_library_records_no_platform() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        std::fs::write(
+            root.join("CMakeLists.txt"),
+            "cmake_minimum_required(VERSION 3.16)\n\
+             project(spire_idf)\n\
+             set(SPIRE_PROJECT_STRUCTURE idf_library)\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("sdkconfig"), "CONFIG_IDF_TARGET=\"esp32s3\"\n").unwrap();
+
+        let meta = CmakeBuildModule::new().analyze(root).unwrap();
+
+        assert_eq!(meta.structure, ProjectStructure::IdfLibrary);
+        assert!(meta.platform_targets.is_empty());
+    }
+
+    /// A plain CMake project stays single-platform even with a stray `sdkconfig` beside it — the
+    /// structure marker is what makes a tree ESP-IDF's, not one file in it.
+    #[test]
+    fn a_plain_cmake_project_records_no_platform() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        std::fs::write(
+            root.join("CMakeLists.txt"),
+            "cmake_minimum_required(VERSION 3.16)\nproject(plain)\n",
+        )
+        .unwrap();
+        std::fs::write(root.join("sdkconfig"), "CONFIG_IDF_TARGET=\"esp32s3\"\n").unwrap();
+
+        let meta = CmakeBuildModule::new().analyze(root).unwrap();
+
+        assert_eq!(meta.structure, ProjectStructure::Native);
+        assert!(meta.platform_targets.is_empty());
     }
 }

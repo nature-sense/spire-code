@@ -897,11 +897,13 @@ A step is {{"type": "<one of those>", ...its own fields}} — a `write_source_fi
 "content", a `create_directory` carries "path". For example:
 
   {{"steps": [
-    {{"type": "write_source_file", "path": "{source_dir}/main.cpp", "content": "// the composition goes here\n"}},
+    {{"type": "write_source_file", "path": "{source_dir}/main.cpp", "content": "<the file's whole source>"}},
     {{"type": "build"}}
   ]}}
 
-The step's fields sit BESIDE "type", not wrapped in another object.
+The step's fields sit BESIDE "type", not wrapped in another object. The `<>` above marks where a
+file's source goes — it is the SHAPE of a step, never content: every file you write is real code for
+THIS design, and a body that is only a comment (`// the composition goes here`) is a failed answer.
 to implement the goal INSIDE the existing skeleton.
 
 STRUCTURE CONTRACT:
@@ -3194,12 +3196,14 @@ mod tests {
                     path: "Cargo.toml".to_string(),
                     content: "[workspace]".to_string(),
                     structural: true,
+                    author_owned: false,
                     fill_role: None,
                 },
                 ScaffoldFile {
                     path: "crates/demo-hal/src/lib.rs".to_string(),
                     content: "#![no_std]".to_string(),
                     structural: false,
+                    author_owned: false,
                     fill_role: None,
                 },
             ],
@@ -3401,7 +3405,7 @@ mod tests {
             "uses sps30, sht20",
             "sends to air_quality",
             "Wiring: sampler -> air_quality; air_quality -> view",
-            "`sps30` on i2c at 0x69",
+            "`sps30` — sensing.particulate on i2c at 0x69",
         ] {
             assert!(
                 actors.contains(expected),
@@ -3416,13 +3420,9 @@ mod tests {
         // project drives it at all — the display is the board's, and its driver is already there.
         let with_devices =
             crate::build::application_spec::parse_spec(&examples::PM25_METER.replace(
-                r#""board_facts": ["#,
+                r#""resources": ["#,
                 r#""resources": [
-                     { "name": "display", "role": "media.display", "via": "board" },
-                     { "name": "sps30", "role": "sensing.particulate", "via": "library",
-                       "bus": "grove.a", "address": "0x69" }
-                   ],
-                   "board_facts": ["#,
+                     { "name": "display", "role": "media.display", "via": "board" },"#,
             ))
             .expect("the design with devices parses");
         let devices = prompt_for(&spec, None, Some(with_devices), unborn.path());
@@ -3432,7 +3432,7 @@ mod tests {
             "a declared part of the board reaches the fill prompt:\n{devices}"
         );
         assert!(
-            devices.contains("- `sps30` — sensing.particulate on grove.a at 0x69"),
+            devices.contains("- `sps30` — sensing.particulate on i2c at 0x69"),
             "and a device the application adds, with its wiring function and address:\n{devices}"
         );
 
@@ -3530,7 +3530,7 @@ mod tests {
         let from_disk = prompt_for(&spec, None, None, built.path());
         assert!(
             from_disk.contains("FRAMEWORK: `actors`")
-                && from_disk.contains("`sps30` on i2c at 0x69"),
+                && from_disk.contains("`sps30` — sensing.particulate on i2c at 0x69"),
             "the application's own file is the source once it exists:
 {from_disk}"
         );

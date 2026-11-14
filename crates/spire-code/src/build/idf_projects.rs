@@ -121,6 +121,31 @@ pub fn library_hints(root: &Path) -> Option<String> {
     }
 }
 
+/// The files a **library author owns** — the prose a scaffold creates but never revises.
+///
+/// `SPIRE.md` is the library's architecture ([`HINTS_FILE`], and the file [`library_hints`] feeds to
+/// the fill prompt) and `README.md` is the orientation a person reads first. Both are *about* the
+/// library rather than derived from the template, so a tool that re-materializes an existing library
+/// against the current scaffold treats them as the author's: **written when absent, never
+/// overwritten.**
+///
+/// The asymmetry is deliberate, and it is the same one the corpus manifests argue for their own
+/// patterns. Failing to propagate a template's prose to a library that has its own costs nothing —
+/// the library already says something better about itself, and the divergence is visible in a diff.
+/// Overwriting it costs the architecture: the scaffold's copy is a *blank template*, so the write does
+/// not leave the library with an older `SPIRE.md` but with one that asks a question instead of
+/// answering it, in the single file the prompt quotes as authoritative. Every application generated
+/// afterwards is then built on nothing, and nothing reports an error.
+///
+/// Carried on [`ScaffoldFile`] as `author_owned` so a consumer reads it from the scaffold output
+/// rather than restating the list — see [`is_author_owned`].
+pub const AUTHOR_OWNED: [&str; 2] = [HINTS_FILE, "README.md"];
+
+/// Whether a [`ScaffoldFile`]'s **project-relative `path`** is [`AUTHOR_OWNED`].
+pub fn is_author_owned(path: &str) -> bool {
+    AUTHOR_OWNED.contains(&path)
+}
+
 /// Where the application's `CMakeLists.txt` names the library it is built against.
 const LIBRARY_BLOCK_TOKEN: &str = "__LIBRARY_BLOCK__";
 
@@ -327,6 +352,9 @@ pub fn library_scaffold(
             // Structural: the framework is not the model's to edit. The files that *are* fillable
             // arrive with `add_component`, as stubs.
             structural: true,
+            // …and the two prose files are not the *scaffold's* to revise either, once written:
+            // see `AUTHOR_OWNED`.
+            author_owned: is_author_owned(path),
             ..Default::default()
         })
         .collect();
@@ -334,6 +362,7 @@ pub fn library_scaffold(
         path: "README.md".to_string(),
         content: library_readme(name),
         structural: true,
+        author_owned: true,
         ..Default::default()
     });
     // The framework, hard-coded: the task seam and the two application frameworks. Structural, so no
@@ -623,6 +652,79 @@ pub fn read_application(root: &Path) -> Result<Option<ApplicationSpec>, String> 
     let spec = crate::build::application_spec::parse_composition(&text)
         .map_err(|e| format!("{COMPOSITION_FILE} is not a composition: {e}"))?;
     Ok(Some(design_that_holds_together(COMPOSITION_FILE, spec)?))
+}
+
+/// The chip an **ESP-IDF tree already on disk** declares for itself, or `None` when it declares
+/// none.
+///
+/// The chip is a **platform** fact: [`idf_plan`](crate::build::idf::idf_plan) takes it from the
+/// resolved platform, and a build is routed by the platform id a caller passes. A tree scaffolded
+/// in an earlier session has to be asked for it, because the design form that named the chip is
+/// gone — and this is the **one** read of it, so the two callers cannot disagree:
+///
+/// * the **analysis** ([`CmakeBuildModule`](crate::build::cmake::CmakeBuildModule), whose
+///   `analyze` owns an ESP-IDF tree's `CMakeLists.txt`) records the chip in
+///   [`BuildMetadata::platform_targets`](spire_core::build_types::BuildMetadata) — the field a
+///   cross-platform project states its platforms in — so the dashboard derives it from the
+///   analysis exactly as it does for a Meson target;
+/// * the **build manager** reads it back as the backstop for a request that names no platform (a
+///   tool call that did not come through the UI), so routing to the `esp-idf` module does not
+///   depend on the caller having read the analysis.
+///
+/// The tree records the same decision, so the routing can be recovered from it rather than
+/// guessed:
+///
+/// 1. `sdkconfig`'s `CONFIG_IDF_TARGET` — what `idf.py` itself reads, written by the first
+///    configure and therefore the chip the build output beside it is for;
+/// 2. [`CONFIG_FILE`]'s (`sdkconfig.defaults`) `CONFIG_IDF_TARGET` — a scaffolded default that
+///    states the target, for a tree that has not been configured yet;
+/// 3. [`COMPOSITION_FILE`]'s `board.chip`, with the [`APPLICATION_FILE`] record as the fallback —
+///    the reviewed design's record of the same decision, for a tree that has neither an
+///    `sdkconfig` nor a target in its defaults.
+///
+/// Each is read as **text**, not as a validated design: this answers "which chip", and a build of
+/// a tree whose composition does not hold together must still fail on that composition's own
+/// terms rather than be refused here for the wrong reason.
+pub fn declared_idf_target(root: &Path) -> Option<String> {
+    for file in ["sdkconfig", CONFIG_FILE] {
+        if let Ok(text) = std::fs::read_to_string(root.join(file)) {
+            if let Some(chip) = sdkconfig_target(&text) {
+                return Some(chip);
+            }
+        }
+    }
+    for file in [COMPOSITION_FILE, APPLICATION_FILE] {
+        if let Ok(text) = std::fs::read_to_string(root.join(file)) {
+            if let Some(chip) = design_target(&text) {
+                return Some(chip);
+            }
+        }
+    }
+    None
+}
+
+/// `CONFIG_IDF_TARGET="esp32s3"` out of an sdkconfig-shaped file, quoted or bare.
+fn sdkconfig_target(text: &str) -> Option<String> {
+    text.lines().find_map(|line| {
+        let value = line.trim().strip_prefix("CONFIG_IDF_TARGET=")?.trim();
+        let chip = value.trim_matches('"').trim();
+        if chip.is_empty() {
+            None
+        } else {
+            Some(chip.to_string())
+        }
+    })
+}
+
+/// `board.chip` out of a composition (YAML) or the record beside it (JSON, which is YAML).
+fn design_target(text: &str) -> Option<String> {
+    let value: serde_yaml::Value = serde_yaml::from_str(text).ok()?;
+    let chip = value.get("board")?.get("chip")?.as_str()?.trim();
+    if chip.is_empty() {
+        None
+    } else {
+        Some(chip.to_string())
+    }
 }
 
 /// A design read out of a project file, held to the rules — or refused by the file, with **every**
@@ -1218,7 +1320,7 @@ fn unit_component_files(application: Option<&ApplicationSpec>, library: &str) ->
         ));
         files.push(unit_file(
             &format!("test/{ident}_test.cpp"),
-            unit_test(unit, kind),
+            unit_test(application, unit, kind),
             false,
         ));
     }
@@ -1767,6 +1869,63 @@ pub fn doc_lines(text: &str) -> String {
         .join("\n")
 }
 
+/// One peer an actor **sends to**, resolved from the design.
+///
+/// `sends_to` names the **receiver**, so the type a sender holds is the receiver's message type — the
+/// fact that makes an edge compile or not. The peer's own `message` may name a set (a `std::variant` of
+/// kinds) or a bare kind; either way it is the type of the `ActorRef` this actor takes.
+struct ActorPeer {
+    /// The peer's unit id, as `sends_to` spells it — the name `main/` spawns it by.
+    id: String,
+    /// The peer's component ident: its directory, its header and its class's namespace.
+    ident: String,
+    /// The peer's C++ class name.
+    type_name: String,
+    /// The message the peer receives — the `ActorRef<messages::{message}>` this actor holds.
+    message: String,
+}
+
+/// The peers an actor **sends to**, resolved in the order the design states them.
+///
+/// An unresolvable peer (an id the design names but declares no unit for) is dropped rather than
+/// guessed at: `validate` refuses such a composition before a scaffold is written, and a name invented
+/// here would be a compile error in the generated tree instead of a refusal at the door.
+fn actor_peers(application: &ApplicationSpec, unit: &Unit) -> Vec<ActorPeer> {
+    unit.sends_to
+        .iter()
+        .filter_map(|id| {
+            let peer = application
+                .units
+                .iter()
+                .find(|candidate| candidate.id == *id)?;
+            let message = message_type_name(peer.message.as_deref().unwrap_or_default());
+            if message.is_empty() {
+                return None;
+            }
+            let ident = component_ident(&peer.id);
+            Some(ActorPeer {
+                id: peer.id.clone(),
+                type_name: type_name(&ident),
+                ident,
+                message,
+            })
+        })
+        .collect()
+}
+
+/// Whether this actor sits **on** a cycle the design states.
+///
+/// A cycle is the one wiring an actor cannot be constructed with: two actors that reach each other
+/// cannot each be handed the other's ref, and a peer spawned later does not exist yet to be handed
+/// one. The scaffold therefore keeps the no-argument stub for such an actor and leaves the registry
+/// lookup to the fill; every actor off a cycle is **peer-aware**, so its header and its host test
+/// cannot disagree about the constructor.
+fn is_on_a_cycle(application: &ApplicationSpec, unit: &Unit) -> bool {
+    crate::build::application_spec::find_cycle(application)
+        .map(|cycle| cycle.iter().any(|id| id == &unit.id))
+        .unwrap_or(false)
+}
+
 /// An **actor**'s header: a `spire::Actor<Message>` and an empty `on_message`.
 ///
 /// The lines that are not a stub are the framework's own: the message type is fixed by the design, and
@@ -1801,6 +1960,68 @@ fn actor_unit_header(application: &ApplicationSpec, unit: &Unit) -> String {
             "/// TODO: what the actor `{id}` is for, in the terms a person reading `main/` thinks in — and\n\
              /// what it is not."
         ),
+    };
+    // The peers the design names, and whether the constructor can carry them. A cycle is the one case it
+    // cannot (the class doc's registry paragraph is the fill's instruction there), so that stub stays
+    // argument-less; every other actor is handed its peers at `spawn`, in the order `sends_to` states.
+    let peers = actor_peers(application, unit);
+    let peer_aware = !is_on_a_cycle(application, unit);
+    // The constructor **is** the design's edge list, written where the compiler reads it. `main/` spawns
+    // each receiver before its sender and passes the refs in this order — and the host test beside this
+    // header spawns the same peers, so neither can drift from the other without a compile error.
+    let ctor = if peer_aware && !peers.is_empty() {
+        let params = peers
+            .iter()
+            .map(|peer| format!("spire::ActorRef<messages::{}> {}", peer.message, peer.ident))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let inits = peers
+            .iter()
+            .map(|peer| format!("{ident}_({ident})", ident = peer.ident))
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!(
+            "    /// Constructed with the peers the design names: `main/` spawns each receiver before this\n\
+             \x20   /// actor and passes its ref here, in the order `sends_to` states.\n\
+             \x20   {type_name}({params}) : {inits} {{}}\n"
+        )
+    } else {
+        format!(
+            "    // TODO: replace this with the constructor that takes the peers above — `main/` spawns each\n\
+             \x20   // receiver before its sender and passes its ref here. The no-argument form below is the\n\
+             \x20   // stub's.\n\
+             \x20   {type_name}() = default;\n"
+        )
+    };
+    let members = if peer_aware && !peers.is_empty() {
+        let mut text = String::from("\nprivate:\n");
+        for peer in &peers {
+            text.push_str(&format!(
+                "    /// The `{id}` peer, handed over at `spawn`.\n\
+                 \x20   spire::ActorRef<messages::{message}> {ident}_;\n",
+                id = peer.id,
+                message = peer.message,
+                ident = peer.ident,
+            ));
+        }
+        text
+    } else {
+        String::new()
+    };
+    let todo = if !peer_aware {
+        "/// TODO: the state (as members) and what `on_message` does with a message. This actor is on a\n\
+         /// **cycle** the design states, so the peer it cannot be constructed with is resolved by name\n\
+         /// in `init()`, through the registry the framework's rules above describe.\n"
+            .to_string()
+    } else if !peers.is_empty() {
+        "/// TODO: the state (as members) and what `on_message` does with a message — including the posts\n\
+         /// it makes to the peers above. The constructor is already the one `main/` calls: `sends_to`\n\
+         /// is its parameter list.\n"
+            .to_string()
+    } else {
+        "/// TODO: the state (as members) and what `on_message` does with a message. The design names no\n\
+         /// peer this actor sends to, so there is nothing to be handed at `spawn` yet.\n"
+            .to_string()
     };
     // What the class doc says the actor receives. A set is a different promise from a kind: the actor is
     // still one task on one type, but its **senders** post one of the several, so the boundary reads
@@ -1865,22 +2086,17 @@ namespace {ident} {{
 ///    singleton and never a temporary, and `spire::Registry()` does not compile. Return `false` to
 ///    refuse to start.
 ///
-/// TODO: the state (as members), the constructor's arguments (the peer refs above), and what
-/// `on_message` does with a message. The design names which peers those are, and `main/` is what
-/// hands them over at `spawn`.
+{todo}
 class {type_name} final : public spire::Actor<messages::{message}> {{
 public:
-    // TODO: replace this with the constructor that takes the peers above — `main/` spawns each
-    // receiver before its sender and passes its ref here. The no-argument form below is the stub's.
-    {type_name}() = default;
-
+{ctor}
 protected:
     void on_message(const messages::{message}& message) override {{
         // TODO: what this actor does with a message — including the `ActorRef`s it sends to, which are
         // constructor arguments, and whatever work belongs to the component it holds.
         (void)message;
     }}
-}};
+{members}}};
 
 }}  // namespace {ident}
 "#
@@ -1994,13 +2210,14 @@ public:
 
 /// A unit's **host test**, with the one case that is true of a unit nobody has filled in yet.
 ///
-/// For an actor: it is spawned, it starts, and its mailbox takes the message the design named. For a stage:
-/// every port is there, carries the value that crosses that edge, and the links compile. Both are claims
-/// about the shape the scaffold wrote — the only thing it can claim — and both fail loudly when a rename
-/// on one side of a boundary is not matched on the other.
-fn unit_test(unit: &Unit, kind: ComponentKind) -> String {
+/// For an actor: the peers the design names are spawned first as recording doubles, the actor is
+/// constructed with their refs, it starts, and its mailbox takes the message the design named. For a
+/// stage: every port is there, carries the value that crosses that edge, and the links compile. Both
+/// are claims about the shape the scaffold wrote — the only thing it can claim — and both fail loudly
+/// when a rename on one side of a boundary is not matched on the other.
+fn unit_test(application: &ApplicationSpec, unit: &Unit, kind: ComponentKind) -> String {
     match kind {
-        ComponentKind::Actor => actor_unit_test(unit),
+        ComponentKind::Actor => actor_unit_test(application, unit),
         ComponentKind::Stage => stage_unit_test(unit),
         // A driver's test runs against a fake bus and a library's is a table of cases; `driver_files` and
         // `library_files` are what write those, and neither is a unit of a composition.
@@ -2008,21 +2225,79 @@ fn unit_test(unit: &Unit, kind: ComponentKind) -> String {
     }
 }
 
-/// An **actor**'s host test: the design's message, and the actor started on a scheduler.
-fn actor_unit_test(unit: &Unit) -> String {
+/// An **actor**'s host test: the design's message, the peers it sends to, and the actor started on a
+/// scheduler.
+///
+/// The peers are spawned **first**, as recording doubles, and their refs are handed to this actor
+/// exactly as `main/` hands them over. That is what keeps the test and the header one shape: a header
+/// that takes a peer's ref and a test that spawns with no arguments cannot both be right, and the
+/// scaffold no longer writes the second.
+///
+/// A cyclic actor is the exception — it cannot be constructed with its cycle peer, so it keeps the
+/// argument-less stub and the fill resolves that peer by name in `init()`.
+fn actor_unit_test(application: &ApplicationSpec, unit: &Unit) -> String {
     let ident = component_ident(&unit.id);
     let id = unit.id.as_str();
     let type_name = type_name(&ident);
     let message = message_type_name(unit.message.as_deref().unwrap_or_default());
+    let peers = actor_peers(application, unit);
+    let peer_aware = !is_on_a_cycle(application, unit);
+
+    // One recording double per peer: an actor on that peer's message that counts what arrives. It is the
+    // simplest thing that proves the edge compiles, and it gives the fill's own cases something to assert
+    // against when it starts posting.
+    let mut doubles = String::new();
+    if peer_aware {
+        for peer in &peers {
+            doubles.push_str(&format!(
+                r#"
+/// The peer `{peer_id}`, as a **recording double**: the message the design gives that peer, and a count
+/// of what arrives. The real component is elsewhere; nothing about it belongs in this actor's test.
+class Fake{peer_type} final : public spire::Actor<messages::{peer_message}> {{
+public:
+    unsigned seen = 0;
+
+protected:
+    void on_message(const messages::{peer_message}& message) override {{
+        (void)message;
+        ++seen;
+    }}
+}};
+"#,
+                peer_id = peer.id,
+                peer_type = peer.type_name,
+                peer_message = peer.message,
+            ));
+        }
+    }
+
+    // The peers first, in the order the constructor takes them — `main/` spawns a receiver before its
+    // sender for the same reason.
+    let mut spawn_peers = String::new();
+    let mut peer_args = String::new();
+    if peer_aware {
+        for peer in &peers {
+            spawn_peers.push_str(&format!(
+                "    auto {ident} = scheduler.spawn<messages::{message}, Fake{peer_type}>(\"{peer_id}\", 4096, 5, tskNO_AFFINITY);\n",
+                ident = peer.ident,
+                message = peer.message,
+                peer_type = peer.type_name,
+                peer_id = peer.id,
+            ));
+            peer_args.push_str(&format!(", {}", peer.ident));
+        }
+    }
+
     format!(
         r#"// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 NatureSense
 
 // `{id}`'s **host test** — the actor run on this machine, with the framework's fake FreeRTOS underneath.
 //
-// The scaffold's own case is the one every unfilled actor passes: it is spawned, it starts, and its mailbox
-// takes the message the design named. Nothing is claimed about what it *does* with one — that is the fill's,
-// and the cases for it are written below the line.
+// The scaffold's own case is the one every unfilled actor passes: the peers the design names are
+// spawned first as recording doubles, this actor is constructed with their refs, it starts, and its
+// mailbox takes the message the design named. Nothing is claimed about what it *does* with one — that
+// is the fill's, and the cases for it are written below the line.
 //
 // Two things are worth knowing about this harness, and both are why a unit has a component of its own
 // rather than a file in `main/`:
@@ -2045,7 +2320,7 @@ fn actor_unit_test(unit: &Unit) -> String {
 #include <type_traits>
 
 namespace {{
-
+{doubles}
 int failures = 0;
 
 void expect(bool ok, const char* what) {{
@@ -2064,14 +2339,14 @@ int main() {{
                   "`{id}` is an actor on `{message}` — the message the reviewed design named");
 
     spire::Scheduler scheduler;
-    auto ref = scheduler.spawn<messages::{message}, {ident}::{type_name}>("{id}", 4096, 5, tskNO_AFFINITY);
+{spawn_peers}    auto ref = scheduler.spawn<messages::{message}, {ident}::{type_name}>("{id}", 4096, 5, tskNO_AFFINITY{peer_args});
     expect(scheduler.start(), "the actor starts");
     expect(ref.send(messages::{message}{{}}), "and its mailbox takes the message the design named");
     scheduler.stop();
     spire_fake_join_tasks();
 
-    // TODO: the cases that matter — what a message does to this actor's state, what it sends to the peer the
-    // design names, what it refuses in `init()`. Each one is a `send` and a wait for what changed.
+    // TODO: the cases that matter — what a message does to this actor's state, what it sends to a peer
+    // above, what it refuses in `init()`. Each one is a `send` and a wait for what changed.
 
     if (failures != 0) {{
         std::printf("%d case(s) failed\n", failures);
@@ -2995,6 +3270,16 @@ pub fn composition_block(application: &ApplicationSpec) -> String {
             resource.roles.join(", ")
         ));
     }
+    // The **board facts** — a device's bus and address — are here now, on the devices, rather than in a
+    // block of their own: one device, one address, written once. What the old block *said* still has to
+    // be said: the literals are written into `main/`, and used from there.
+    if !application.resources.is_empty() {
+        text.push_str(
+            "\nWrite each device's bus and address into `main/` (a `board.hpp` is the usual place) \
+             and use it from there: a device that reaches no line in `main/` is a device this \
+             application does not have — one device, one address, written once.\n",
+        );
+    }
 
     text.push_str(
         "\nUnits (the composition itself — each one is a component of its own; `main/` wires them):\n",
@@ -3146,24 +3431,6 @@ pub fn composition_block(application: &ApplicationSpec) -> String {
                 cycle.join(" -> ")
             ));
         }
-    }
-
-    text.push_str(
-        "\nBoard facts — the application's own, never a component's. Write each literal into `main/` \
-         (a `board.hpp` is the usual place), and use it from there: a board fact that reaches no line \
-         in `main/` is a fact the application does not have. A device above that states an address \
-         states **this** one — one device, one address, written once.\n",
-    );
-    if application.board_facts.is_empty() {
-        text.push_str("- none\n");
-    }
-    for fact in &application.board_facts {
-        let address = if fact.address.trim().is_empty() {
-            String::new()
-        } else {
-            format!(" at {}", fact.address)
-        };
-        text.push_str(&format!("- `{}` on {}{address}\n", fact.device, fact.bus));
     }
 
     text
@@ -3812,6 +4079,7 @@ fn driver_files(ident: &str, bus_name: &str) -> Result<Vec<ScaffoldFile>, String
             )),
             structural: false,
             fill_role: Some(spire_core::build_types::SourceRole::Shared),
+            author_owned: false,
         },
         ScaffoldFile {
             path: format!("components/{ident}/src/{ident}.cpp"),
@@ -3820,6 +4088,7 @@ fn driver_files(ident: &str, bus_name: &str) -> Result<Vec<ScaffoldFile>, String
             )),
             structural: false,
             fill_role: Some(spire_core::build_types::SourceRole::Shared),
+            author_owned: false,
         },
         ScaffoldFile {
             path: format!("components/{ident}/include/{ident}_bus.hpp"),
@@ -3858,6 +4127,7 @@ fn driver_files(ident: &str, bus_name: &str) -> Result<Vec<ScaffoldFile>, String
             // the tool's, so the driver harness is the same for every driver.
             structural: false,
             fill_role: Some(spire_core::build_types::SourceRole::Shared),
+            author_owned: false,
         },
     ])
 }
@@ -3903,6 +4173,7 @@ fn library_files(ident: &str) -> Vec<ScaffoldFile> {
             )),
             structural: false,
             fill_role: shared(),
+            author_owned: false,
         },
         ScaffoldFile {
             path: format!("components/{ident}/src/{ident}.cpp"),
@@ -3911,6 +4182,7 @@ fn library_files(ident: &str) -> Vec<ScaffoldFile> {
             )),
             structural: false,
             fill_role: shared(),
+            author_owned: false,
         },
         ScaffoldFile {
             path: format!("components/{ident}/test/CMakeLists.txt"),
@@ -3930,6 +4202,7 @@ fn library_files(ident: &str) -> Vec<ScaffoldFile> {
             // library, and the gate means the same thing for both kinds.
             structural: false,
             fill_role: shared(),
+            author_owned: false,
         },
     ]
 }
@@ -4744,12 +5017,12 @@ compiles and that test passes; otherwise every file is restored byte-for-byte.
 So the cases are part of the work, not an extra — and an actor's cases are about **what it does with a
 message** and the state it holds across them:
 
-* the scaffold test's `spawn<...>(...)` call passes **no constructor arguments** — it predates this actor's
-  peers and stops compiling the moment the actor takes them. Update it as part of this edit: write a fake
-  peer (a `spire::Actor<Peer::Message>` test double whose `on_message` *records* what it is sent), `spawn`
-  it first, and pass its ref into this actor's `spawn`, exactly as the library's
-  `components/actors/test/actors_test.cpp` does in `an_actor_can_send_to_another` (`sink` before
-  `sampler`). The signature the header declares does not change — the test is what moves to match it;
+* the scaffold test **already spawns a recording double for every peer the header names**, in the order
+  the constructor takes them, and passes their refs at `spawn` — so its `spawn<...>(...)` call matches
+  the header's constructor by construction. Keep that shape: a peer added to the header needs its double
+  in the test, and the refs go in the same order as the parameters. The library's
+  `components/actors/test/actors_test.cpp` (`an_actor_can_send_to_another`, `sink` before `sampler`) is
+  the worked example;
 * **a case observes, it does not reach in**: `spire::ActorRef<M>` exposes only `valid()`,
   `send(message, wait = 0)` and `waiting()` — there is no accessor into the actor (no `.ptr`, no `get()`,
   no member beyond those), so you see what an actor does only through what it *posts* to a ref you handed
@@ -5331,6 +5604,49 @@ mod tests {
         );
     }
 
+    /// The scaffold's prose is the **author's**, and a re-scaffold must not overwrite it.
+    ///
+    /// `library_scaffold` emits `SPIRE.md` and `README.md` beside the build wiring, and
+    /// `examples/rematerialize_library.rs` re-runs that same scaffold over a library that already
+    /// exists. What stops the harness erasing the library's architecture is `ScaffoldFile`'s
+    /// `author_owned` flag — and nothing else would notice if the flag and the emitted files
+    /// disagreed: the sync would "update" `SPIRE.md` to the blank template, report success, and every
+    /// application generated from that library afterwards would be built on a questionnaire.
+    ///
+    /// So this is pinned against the files the scaffold *actually emits*, in both directions — the
+    /// prose is author-owned, and the wiring is not — rather than against a second copy of the list,
+    /// which is exactly what would drift.
+    #[test]
+    fn the_scaffolds_prose_is_author_owned_and_its_wiring_is_not() {
+        let out = library_scaffold("sensors", &[]).expect("scaffolds");
+
+        let authored: Vec<&str> = out
+            .files
+            .iter()
+            .filter(|f| f.author_owned)
+            .map(|f| f.path.as_str())
+            .collect();
+        assert_eq!(
+            authored, AUTHOR_OWNED,
+            "the scaffold's prose, and only it, is the author's"
+        );
+
+        for file in &out.files {
+            assert_eq!(
+                file.author_owned,
+                is_author_owned(&file.path),
+                "{}: the flag and the classifier disagree, and a sync tool reading one of them \
+                 would clobber a file it read the other way",
+                file.path
+            );
+            // Author-owned is a different question from *fillable*: the model still may not write
+            // it — it is the library's own statement, not a stub anybody fills in.
+            if file.author_owned {
+                assert!(file.structural, "{} is prose, not a stub", file.path);
+            }
+        }
+    }
+
     /// The marker the scaffold writes is the structure the analyzer reads back.
     ///
     /// The two halves live in different modules — one emits the file, the other reads it — and
@@ -5752,14 +6068,14 @@ mod tests {
         // The header as it stands — the contract the source and the test have to match.
         assert!(request.contains("class AirQuality"), "{request}");
         // The constructor's signature is pinned to `main/`'s call — this edit may move its *body* to the
-        // source, never its parameters — and the scaffold test's no-argument `spawn` is named as the thing
-        // that has to move to match. This is the failure the build gate used to catch only at compile time.
+        // source, never its parameters — and the scaffold test's double per peer is named as the shape
+        // that has to stay. This is the failure the build gate used to catch only at compile time.
         assert!(
             request.contains("the constructor's parameters are already fixed by `main/`"),
             "{request}"
         );
         assert!(
-            request.contains("passes **no constructor arguments**"),
+            request.contains("already spawns a recording double for every peer"),
             "{request}"
         );
         // What a case may and may not do once the actor has peers: `ActorRef` has no accessor into the
@@ -5805,12 +6121,10 @@ mod tests {
         let spec = parse_spec(
             &examples::PM25_METER
                 .replace(
-                    r#""board_facts": ["#,
+                    r#""resources": ["#,
                     r#""resources": [
                          { "name": "display", "role": "media.display", "via": "board",
-                           "bus": "i2c_internal", "address": "0x3c" }
-                       ],
-                       "board_facts": ["#,
+                           "bus": "i2c_internal", "address": "0x3c" },"#,
                 )
                 .replace(
                     r#""state": "the LVGL screen","#,
@@ -7093,6 +7407,87 @@ gmake[2]: *** [CMakeFiles/sps30_test.dir/all] Error 2
             );
         }
     }
+    /// **An actor with peers is constructed with their refs**, and its host test spawns a recording
+    /// double for each — the shape the fill used to have to repair by hand.
+    ///
+    /// The failure this pins: the scaffold spawned every actor with no constructor arguments, and the
+    /// fill added a peer ref to the header without touching the test. The host test then stopped
+    /// compiling, and because the unit's `Write` gate *is* that test, every later edit to the actor was
+    /// refused with the compiler's "no matching constructor" — a defect the scaffold wrote, reported
+    /// against the edit that found it. The header and the test are now written from one `sends_to`.
+    #[test]
+    fn an_actors_peers_are_its_constructor_and_its_test() {
+        use crate::build::application_spec::{examples, parse_spec};
+
+        let spec = parse_spec(examples::PM25_METER).expect("the worked example parses");
+        let out =
+            application_scaffold("pm25-meter", &[], "../sensors", Some(&spec)).expect("scaffolds");
+        let file = |path: &str| {
+            &out.files
+                .iter()
+                .find(|file| file.path == path)
+                .unwrap_or_else(|| panic!("{path} is emitted"))
+                .content
+        };
+
+        // `air_quality` sends to `view`, which receives `Report`: one peer, one ref, one member.
+        let header = file("components/air_quality/include/air_quality.hpp");
+        assert!(
+            header.contains("AirQuality(spire::ActorRef<messages::Report> view) : view_(view) {}"),
+            "the peer is a constructor argument:\n{header}"
+        );
+        assert!(
+            header.contains("spire::ActorRef<messages::Report> view_;"),
+            "and it is kept, so `on_message` can post to it:\n{header}"
+        );
+        assert!(
+            !header.contains("AirQuality() = default;"),
+            "there is no argument-less constructor beside it:\n{header}"
+        );
+
+        // The host test spawns a double for that peer **first**, and passes its ref in the same order.
+        let test = file("components/air_quality/test/air_quality_test.cpp");
+        assert!(
+            test.contains("class FakeView final : public spire::Actor<messages::Report>"),
+            "the peer has a recording double:\n{test}"
+        );
+        assert!(
+            test.contains(
+                "auto view = scheduler.spawn<messages::Report, FakeView>(\"view\", 4096, 5, tskNO_AFFINITY);"
+            ),
+            "the receiver is spawned first:\n{test}"
+        );
+        assert!(
+            test.contains(
+                "scheduler.spawn<messages::Reading, air_quality::AirQuality>(\"air_quality\", 4096, 5, tskNO_AFFINITY, view)"
+            ),
+            "and its ref is the argument, in the header's order:\n{test}"
+        );
+
+        // Two peers keep the design's order — `touch` sends to `view` and then `sampler`.
+        let header = file("components/touch/include/touch.hpp");
+        assert!(
+            header.contains(
+                "Touch(spire::ActorRef<messages::Report> view, spire::ActorRef<messages::Tick> sampler)"
+            ),
+            "two peers are two parameters, in `sends_to`'s order:\n{header}"
+        );
+        let test = file("components/touch/test/touch_test.cpp");
+        assert!(
+            test.contains("auto view = scheduler.spawn<messages::Report, FakeView>(")
+                && test.contains("auto sampler = scheduler.spawn<messages::Tick, FakeSampler>("),
+            "each peer is spawned:\n{test}"
+        );
+        assert!(
+            test.contains("tskNO_AFFINITY, view, sampler);"),
+            "and passed in that same order:\n{test}"
+        );
+
+        // An actor with no peers keeps the argument-less stub — there is nothing to hand it.
+        let header = file("components/view/include/view.hpp");
+        assert!(header.contains("View() = default;"), "{header}");
+        assert!(!header.contains("private:"), "{header}");
+    }
 
     /// An actor that receives **more than one kind** of message: the design's set becomes a `std::variant`
     /// in the shared header and the actor is declared on the variant — one task, one mailbox, and a
@@ -7425,15 +7820,18 @@ gmake[2]: *** [CMakeFiles/sps30_test.dir/all] Error 2
             "{text}"
         );
         assert!(text.contains("Wiring: sampler -> air_quality"), "{text}");
-        assert!(text.contains("- `sht20` on i2c at 0x40"), "{text}");
-        // The **devices**: this design declares none — its components are its own and `uses` reaches
-        // them — and the block says so in one line rather than rendering an empty section.
+        // The **devices**: the two sensors this application declares, each on its bus and — the SHT20 —
+        // at its address, reached through the component of the same name.
         assert!(
-            text.contains("Devices (the whole set this composition may reach")
-                && text.contains(
-                    "- none: no device is declared, so every `uses` above reaches a component."
-                ),
-            "a design that declares no device says so:\n{text}"
+            text.contains("- `sht20` — sensing.temperature on i2c at 0x40")
+                && text.contains("- `sps30` — sensing.particulate on i2c at 0x69"),
+            "the declared devices, with where they are, reach the block:\n{text}"
+        );
+        // And the instruction the old board-facts section carried: the literals are written into
+        // `main/`, once.
+        assert!(
+            text.contains("one device, one address, written once"),
+            "{text}"
         );
         // **Where each unit is written**: each one is a component of its own, and the shared types are a
         // component beside them. The units above name their headers; this says it once, and as the whole file
@@ -7482,13 +7880,12 @@ gmake[2]: *** [CMakeFiles/sps30_test.dir/all] Error 2
         for unit in &mut bare.units {
             unit.uses.clear();
         }
-        bare.board_facts.clear();
+        bare.resources.clear();
         let text = composition_block(&bare);
         assert!(
             text.contains("- none: this application's components are its own."),
             "{text}"
         );
-        assert!(text.contains("- none\n"), "its board facts too: {text}");
         assert!(
             text.contains("- none: no device is declared"),
             "and no device either: {text}"
@@ -7533,15 +7930,11 @@ gmake[2]: *** [CMakeFiles/sps30_test.dir/all] Error 2
         // PM2.5's own two drivers, declared as devices, plus the board's display and touch panel —
         // which no unit reaches, and which are the application's all the same.
         let declared = parse_spec(&examples::PM25_METER.replace(
-            r#""board_facts": ["#,
+            r#""resources": ["#,
             r#""resources": [
                  { "name": "display", "role": "media.display", "via": "board" },
                  { "name": "touch_panel", "role": "media.touch", "via": "board",
-                   "bus": "i2c_internal", "address": "0x38" },
-                 { "name": "sps30", "role": "sensing.particulate", "via": "library",
-                   "bus": "grove.a", "address": "0x69" }
-               ],
-               "board_facts": ["#,
+                   "bus": "i2c_internal", "address": "0x38" },"#,
         ))
         .expect("the design with devices parses");
         let text = composition_block(&declared);
@@ -7561,11 +7954,11 @@ gmake[2]: *** [CMakeFiles/sps30_test.dir/all] Error 2
         // A device the application adds names the component that drives it, so the model reaches the
         // declared driver instead of writing one of its own.
         assert!(
-            text.contains("- `sps30` — sensing.particulate on grove.a at 0x69")
+            text.contains("- `sps30` — sensing.particulate on i2c at 0x69")
                 && text.contains("(reached through the `sps30` component above)"),
             "an added device is reached through the component the design named:\n{text}"
         );
-        // The board facts admit the overlap: one device, one address, written once.
+        // The board facts — the address — admit the overlap: one device, one address, written once.
         assert!(
             text.contains("one device, one address, written once"),
             "an address stated twice is one literal:\n{text}"
@@ -8361,6 +8754,78 @@ gmake[2]: *** [CMakeFiles/sps30_test.dir/all] Error 2
             read_application(root.path()).expect("it reads"),
             Some(spec),
             "the composition is what the fill phase is handed"
+        );
+    }
+
+    /// **The chip a tree declares is read back** — for the one caller that has no platform to
+    /// pass: the dashboard build of a project scaffolded in an earlier session. `sdkconfig` is
+    /// what `idf.py` itself reads, so it wins; the composition (and the record beside it) is the
+    /// answer for a tree that has not been configured yet.
+    ///
+    /// The precedence is the interesting half. A design edited to another chip does not change
+    /// what the build output on disk was configured for — `idf.py` would still build the target
+    /// in `sdkconfig` — so the configured target is what routing must follow.
+    #[test]
+    fn the_chip_a_tree_declares_is_read_back_from_what_it_states() {
+        use crate::build::application_spec::{examples, parse_spec};
+
+        let root = tempfile::tempdir().unwrap();
+        assert_eq!(
+            declared_idf_target(root.path()),
+            None,
+            "a tree that states nothing states no chip"
+        );
+
+        // A configured tree: the file `idf.py` writes, with the chip it configured for.
+        std::fs::write(
+            root.path().join("sdkconfig"),
+            "CONFIG_IDF_TARGET_ARCH_XTENSA=y\n\
+             CONFIG_IDF_TARGET=\"esp32s3\"\n\
+             CONFIG_IDF_TARGET_ESP32S3=y\n",
+        )
+        .unwrap();
+        assert_eq!(declared_idf_target(root.path()).as_deref(), Some("esp32s3"));
+
+        // An **unconfigured** scaffold: `sdkconfig.defaults` is empty, and the composition the
+        // design was reviewed into carries the same decision.
+        let fresh = tempfile::tempdir().unwrap();
+        std::fs::write(fresh.path().join(CONFIG_FILE), "").unwrap();
+        let spec = parse_spec(examples::PM25_METER).expect("the worked example parses");
+        std::fs::write(
+            fresh.path().join(COMPOSITION_FILE),
+            render_composition(&spec).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            declared_idf_target(fresh.path()).as_deref(),
+            Some(spec.board.chip.as_str()),
+            "the design's board chip is the chip the tree is for"
+        );
+
+        // A tree carrying only the record — scaffolded before the composition existed — still
+        // answers, because the record is the same design in the other file.
+        let record_only = tempfile::tempdir().unwrap();
+        std::fs::write(
+            record_only.path().join(APPLICATION_FILE),
+            format!("{}\n", serde_json::to_string_pretty(&spec).unwrap()),
+        )
+        .unwrap();
+        assert_eq!(
+            declared_idf_target(record_only.path()).as_deref(),
+            Some(spec.board.chip.as_str())
+        );
+
+        // With both present, `sdkconfig` decides: it is the target the existing build was
+        // configured with.
+        std::fs::write(
+            fresh.path().join("sdkconfig"),
+            "CONFIG_IDF_TARGET=\"esp32p4\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            declared_idf_target(fresh.path()).as_deref(),
+            Some("esp32p4"),
+            "the configured target is what idf.py will build"
         );
     }
 

@@ -23,6 +23,7 @@ use spire_code::build::{BuildModuleMessage, IdfBuildModule, MesonBuildModule};
 use spire_code::subsystems::project::project_creation::{
     ProjectCreationActor, ProjectCreationMessage,
 };
+use spire_core::actors::LlmRoleConfigs;
 use spire_core::modules::{FilesystemMessage, FilesystemModule};
 use spire_core::subsystems::graph::memory_graph::{MemoryGraphActor, MemoryGraphMessage};
 use tokio::sync::mpsc;
@@ -124,7 +125,7 @@ async fn system_with_llm(llm_config: LlmConfig) -> System {
     let (mcp_tx, _) = system.spawn(McpClientActor::new());
     // Read before the config moves into the LLM actor, and kept for the creation actor below.
     let has_llm_key = !llm_config.api_key.is_empty();
-    let (llm_tx, _) = system.spawn(LlmActor::new(llm_config));
+    let (llm_tx, _) = system.spawn(LlmActor::new(LlmRoleConfigs::all_from(llm_config)));
     let (system_tx, _) = system.spawn(SystemActor::new());
     let creation_mcp_tx = mcp_tx.clone();
     let creation_llm_tx = llm_tx.clone();
@@ -658,10 +659,6 @@ resources:
     via: library
     bus: i2c
     address: "0x69"
-board_facts:
-  - bus: i2c
-    device: sps30
-    address: "0x69"
 units:
   - id: sps30
     kind: component
@@ -832,10 +829,7 @@ async fn a_real_model_fixes_a_real_defect() {
         );
         return;
     }
-    eprintln!(
-        "live model: {} at {}",
-        llm_config.coding_model, llm_config.api_url
-    );
+    eprintln!("live model: {} at {}", llm_config.model, llm_config.api_url);
 
     let fixed = "int main() { return 0; }\n";
     let tmp = meson_project(fixed);
@@ -972,7 +966,7 @@ async fn a_real_model_designs_builds_and_fills_an_application() {
     );
     eprintln!(
         "live: {} against {}, library {library_source} ({} components)",
-        llm_config.planning_model,
+        llm_config.model,
         llm_config.api_url,
         spire_code::build::idf_projects::component_names(&library).len()
     );
@@ -1162,7 +1156,7 @@ async fn a_real_model_designs_builds_and_fills_an_application() {
         body.chars().take(4000).collect::<String>()
     );
 
-    // The design's units and board facts have to be *in* what was written, not merely in the prompt:
+    // The design's units and devices have to be *in* what was written, not merely in the prompt:
     // what was filled is the application that was reviewed. Names are compared with separators stripped
     // and case folded — the design says `rolling_average` and C++ writes `RollingAverage`, and a test
     // that insisted on one of them would be testing the model's spelling rather than the loop.
@@ -1206,15 +1200,15 @@ async fn a_real_model_designs_builds_and_fills_an_application() {
              leaving them open — which is a composition that cannot compile"
         );
     }
-    // A board fact is the *application's* — the rule the whole component library rests on — so it is in
-    // `main/`, which is where a reviewer looks for it.
-    for fact in &spec.board_facts {
-        if !fact.address.trim().is_empty() {
+    // A device's address is the *application's* — the rule the whole component library rests on — so it
+    // is in `main/`, which is where a reviewer looks for it. The address lives on the resource now.
+    for resource in &spec.resources {
+        if !resource.address.trim().is_empty() {
             assert!(
-                composed.contains(&fact.address),
-                "the design's board fact for `{}` (at {}) did not reach the application",
-                fact.device,
-                fact.address
+                composed.contains(&resource.address),
+                "the design's device `{}` (at {}) did not reach the application",
+                resource.name,
+                resource.address
             );
         }
     }

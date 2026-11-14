@@ -77,26 +77,26 @@ makes by holding `component`, `actor` and `stage` in one list:
 ```yaml
 messages:
   - id: screen_update              # a set — several kinds, one mailbox
-    kinds: [Report, Gesture]
+    kinds: [Reading, Gesture]
     description: what the view answers — a reading to paint, or a gesture to turn the page.
 
   - id: Reading                    # a bare message, its contract now declared
     description: one particulate sample, as a plain value.
     fields:
-      - { name: pm_2_5, type: uint16, description: PM2.5 as a raw count, µg/m³ }
-      - { name: pm_10,  type: uint16, description: PM10 as a raw count, µg/m³ }
+      - { name: pm_2_5, type: uint16, description: "PM2.5 as a raw count, µg/m³" }
+      - { name: pm_10,  type: uint16, description: "PM10 as a raw count, µg/m³" }
 
   - id: Gesture
     description: a tap to page, a long press to re-baseline.
     fields:
-      - { name: kind, type: enum(tap, long_press), description: which gesture arrived }
+      - { name: kind, type: "enum(tap, long_press)", description: which gesture arrived }
 ```
 
 A declaration is one of two things, and the block holds both: a **type** (`id`, `fields`, `description`)
-and a **set** (`id`, `kinds`, `description`). The set *names* its kinds, so `Gesture` above is a kind of
-`screen_update` and a type in its own right — declared once, read in two places, which is exactly the
-sharing a set exists for. A kind named but not declared (`Report` here) stays a stub, just as an
-undeclared bare message does.
+and a **set** (`id`, `kinds`, `description`). The set *names* its kinds, so `Reading` and `Gesture`
+above are each a kind of `screen_update` **and** a type in its own right — declared once, read in two
+places, which is exactly the sharing a set exists for. A kind named but not declared stays a stub, just
+as an undeclared bare message does.
 
 The scaffold then writes `struct Reading { … }` with **real fields and their `///` comments**, and the
 `TODO` in the header collapses to the two things the scaffold genuinely cannot know: the types the design

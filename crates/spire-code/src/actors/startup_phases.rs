@@ -1122,7 +1122,7 @@ impl StartupPhase for LlmConfigPhase {
                         let (ltx, lrx) = oneshot::channel();
                         if llm_tx
                             .send(LlmMessage::UpdateConfig {
-                                config: llm_config,
+                                configs: spire_core::config::resolve_llm_configs(),
                                 reply_to: ltx,
                             })
                             .await

@@ -12,17 +12,20 @@
 //! * the live fill test ingests them, so "the bundle" means the same set everywhere.
 //!
 //! Two families, and the split is worth keeping in mind when reading a corpus's retrieval quality:
-//! the **Spire** corpora describe how this application works, while the **embedded** ones are what a
-//! generated firmware crate is written against — the esp-rs book, `esp-idf-hal`, ESP-IDF and its
+//! the **Spire** corpora describe how this application works — and, for `spire-idf`, how the
+//! component library an ESP-IDF application is built on works — while the **embedded** ones are what
+//! a generated firmware crate is written against: the esp-rs book, `esp-idf-hal`, ESP-IDF and its
 //! documentation, the Rust std the board toolchain compiles, and the **library** corpora a hardware
 //! task starts from: `esp-idf-lib` (ninety-odd device drivers), `esp-bsp` (board support packages,
 //! M5Stack's among them), `m5unified` (M5Stack's own board HAL), `waveshare` (Waveshare's BSPs and
-//! display drivers), and `esp-dl` (the on-device inference runtime, its prebuilt models and the
+//! display drivers), `lvgl` (the graphics library, vendored into `spire-idf` and pinned there — its
+//! handbook and its API), and `esp-dl` (the on-device inference runtime, its prebuilt models and the
 //! examples that drive them — the one corpus an application that runs a *model* cannot do without).
 //!
 //! `device-facts` is a third thing, and the only corpus here that is neither this application nor
-//! somebody else's code: one document per **part number**, stating that part's protocol — command
-//! words, framing, checksum, malformed replies — with its provenance. The library corpora answer
+//! somebody else's code: one document per **key** — a part number, or a board name for the wiring
+//! its parts sit in — stating that part's protocol (command words, framing, checksum, malformed
+//! replies) or that board's pins, with its provenance. The library corpora answer
 //! "has somebody written this device, and how is it driven"; they cannot answer "what are the bytes
 //! for *this* part", because a device the library does not carry is not in it (there is no `sht20`
 //! in `esp-idf-lib`, only `sht3x` — a different device with different commands) and because the
@@ -48,6 +51,10 @@ pub const BUNDLE: &[(&str, &str)] = &[
     (
         "spire-actor",
         include_str!("../../resources/rag-ingest/spire-actor.ingest.yaml"),
+    ),
+    (
+        "spire-idf",
+        include_str!("../../resources/rag-ingest/spire-idf.ingest.yaml"),
     ),
     (
         "esp-rs-book",
@@ -82,6 +89,10 @@ pub const BUNDLE: &[(&str, &str)] = &[
         include_str!("../../resources/rag-ingest/waveshare.ingest.yaml"),
     ),
     (
+        "lvgl",
+        include_str!("../../resources/rag-ingest/lvgl.ingest.yaml"),
+    ),
+    (
         "rust",
         include_str!("../../resources/rag-ingest/rust.ingest.yaml"),
     ),
@@ -107,9 +118,10 @@ pub const DEVICE_FACTS_CORPUS: &str = "device-facts";
 /// *this* list is what decides what reaches that directory — the gate and the glob cannot disagree
 /// about which documents are part of the corpus.
 ///
-/// The file name is the **part number** the document answers for, because that is the key the
-/// corpus is asked with: a component's edit looks its device up as `sht20`, and a document named
-/// `sht20.md` is what makes that a keyed lookup rather than a similarity search.
+/// The file name is the **key the corpus is asked with** — a part number (`sht20`) for a device, or
+/// the board name (`cores3`) for a board's wiring — because that is what makes the lookup keyed
+/// rather than a similarity search: a component's edit looks its device up as `sht20`, and a
+/// document named `sht20.md` is what answers it.
 ///
 /// More than one document ships, and the pairs that share a family are deliberately **near misses** of
 /// each other: `sht20.md` and `sht30.md` are one family measuring without clock stretching with the same
@@ -119,6 +131,12 @@ pub const DEVICE_FACTS_CORPUS: &str = "device-facts";
 /// `tests/rag_fill_tests.rs` pins that a query for one part answers with that part's document rather
 /// than its neighbour's — by a small margin, which is exactly why the seam labels every chunk with
 /// its source path rather than trusting the ranking alone.
+///
+/// The touch pair is a second near miss of a different kind: `ft6336.md` and `gt911.md` are two
+/// capacitive controllers doing the same job with different framing (one-byte vs. two-byte register
+/// addresses, high-nibble-first twelve-bit vs. little-endian 16-bit coordinates), so a driver written
+/// for one is wrong for the other. `cores3.md` is not a near miss at all: it answers a **board**
+/// question — the pins, the expander lines and the backlight rail — rather than a part's protocol.
 ///
 /// `sps30.md` ships for a **different question**, so it is no near-miss of the Sensirion humidity pair:
 /// the design step has no part number yet and queries the corpus with a *description* ("a PM2.5 meter"),
@@ -136,6 +154,18 @@ pub const FACTS_DOCS: &[(&str, &str)] = &[
     (
         "sps30.md",
         include_str!("../../resources/device-facts/sps30.md"),
+    ),
+    (
+        "ft6336.md",
+        include_str!("../../resources/device-facts/ft6336.md"),
+    ),
+    (
+        "gt911.md",
+        include_str!("../../resources/device-facts/gt911.md"),
+    ),
+    (
+        "cores3.md",
+        include_str!("../../resources/device-facts/cores3.md"),
     ),
 ];
 

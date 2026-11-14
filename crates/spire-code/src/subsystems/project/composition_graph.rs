@@ -5,9 +5,9 @@
 //!
 //! The graph is Spire's single source of truth, so a project's **composition** lives there as typed
 //! nodes and edges (one node per entity) rather than as a JSON/file blob: the anchor (framework and
-//! justification), the **board**, its **board facts**, the **facets** (power/storage/network/security),
-//! every **unit** (a component, an actor or a ramen stage), every **message** type, and every
-//! **message-set** an actor may receive. Files
+//! justification), the **board**, the **resources** it composes against, the **facets**
+//! (power/storage/network/security), every **unit** (a component, an actor or a ramen stage), every
+//! **message** type, and every **message-set** an actor may receive. Files
 //! (`composition.spire`, `SPIRE.application.json`) are rendered copies of this graph, never its source.
 //!
 //! This module is pure: [`decompose`] turns an [`ApplicationSpec`] into a [`CompositionGraph`] of
@@ -19,18 +19,17 @@
 //! # The taxonomy
 //!
 //! * **nodes** — [`node::ANCHOR`] (framework + justification), [`node::BOARD`] (chip/bsp/hal),
-//!   [`node::BOARD_FACT`] (a bus/device/address triple), [`node::RESOURCE`] (a device the application
-//!   declares, with the capability it *is* and how it is reached), [`node::FACET`] (a
+//!   [`node::RESOURCE`] (a device the application declares, with the capability it *is*, how it is
+//!   reached, and its bus and address), [`node::FACET`] (a
 //!   power/storage/network/security lens), [`node::COMPONENT`]/[`node::ACTOR`]/[`node::STAGE`] (a unit,
 //!   discriminated by its kind), [`node::MESSAGE`] (a message type, deduplicated by name),
 //!   [`node::MESSAGE_SET`] (a named set of kinds an actor may receive), and [`node::DESIGN_RECORD`] (the
 //!   decision that produced the composition);
-//! * **edges** — containment ([`edge::HAS_BOARD`], [`edge::HAS_BOARD_FACT`], [`edge::HAS_RESOURCE`],
+//! * **edges** — containment ([`edge::HAS_BOARD`], [`edge::HAS_RESOURCE`],
 //!   [`edge::HAS_FACET`], [`edge::HAS_UNIT`], [`edge::HAS_MESSAGE`], [`edge::HAS_MESSAGE_SET`],
 //!   [`edge::HAS_DESIGN_RECORD`]) and
-//!   the composition's own wiring ([`edge::USES`], [`edge::SENDS_TO`], [`edge::WIRED_TO`]). The board's
-//!   facts hang off the **board**, not the anchor, because a fact is about a board; the **resources**
-//!   hang off the anchor, because a device the application added is no part of the board.
+//!   the composition's own wiring ([`edge::USES`], [`edge::SENDS_TO`], [`edge::WIRED_TO`]). The
+//!   **resources** hang off the anchor, because a device the application added is no part of the board.
 //!
 //! # The design record, and staleness
 //!
@@ -62,9 +61,9 @@
 use serde_json::{json, Value};
 
 use crate::build::application_spec::{
-    framework_from_name, ApplicationFramework, ApplicationSpec, BoardChoice, BoardFact,
-    ComponentRole, MessageDecl, MessageField, NetworkFacet, PowerFacet, Resource, ResourceVia,
-    SecurityFacet, StorageFacet, Unit, UnitKind, UnitSource,
+    framework_from_name, ApplicationFramework, ApplicationSpec, BoardChoice, ComponentRole,
+    MessageDecl, MessageField, NetworkFacet, PowerFacet, Resource, ResourceVia, SecurityFacet,
+    StorageFacet, Unit, UnitKind, UnitSource,
 };
 
 /// Node-type discriminators for the decomposed composition graph (stored as the `subtype` of an
@@ -72,7 +71,6 @@ use crate::build::application_spec::{
 pub mod node {
     pub const ANCHOR: &str = "anchor";
     pub const BOARD: &str = "board";
-    pub const BOARD_FACT: &str = "board_fact";
     /// A device the **application** declares it composes against (see `Resource`).
     pub const RESOURCE: &str = "resource";
     pub const FACET: &str = "facet";
@@ -91,7 +89,6 @@ pub mod node {
 /// Edge predicates of the decomposed composition graph.
 pub mod edge {
     pub const HAS_BOARD: &str = "HAS_BOARD";
-    pub const HAS_BOARD_FACT: &str = "HAS_BOARD_FACT";
     /// Anchor → a [`node::RESOURCE`] the application declares. Off the **anchor**, not the board: a
     /// resource is the application's claim, and a part the application added is no part of the board.
     pub const HAS_RESOURCE: &str = "HAS_RESOURCE";
@@ -120,8 +117,7 @@ const BOARD_NAME: &str = "board";
 ///
 /// A node's `name` is the graph's identity, and a resource deliberately shares its name with the driver
 /// component that drives it — one device, one word, because that is what a `uses` speaks. So the key
-/// cannot *be* that word, and the name is recovered from the key instead. ([`node::BOARD_FACT`] does the
-/// same with an index, for the same reason: a key is not always a name.)
+/// cannot *be* that word, and the name is recovered from the key instead.
 const RESOURCE_PREFIX: &str = "resource.";
 
 /// The graph key of the resource node declared as `name`.
@@ -145,7 +141,7 @@ fn message_set_node(id: &str) -> String {
 /// project's record is one query away and never collides with another project's.
 pub const DESIGN_RECORD_NAME: &str = "design_record";
 
-/// Ordering property carried by ordered collections (`board_facts`, `units`).
+/// Ordering property carried by ordered collections (`resources`, `units`).
 pub const PROP_ORDER: &str = "order";
 
 const P_FRAMEWORK: &str = "framework";
@@ -156,7 +152,6 @@ const P_CHIP: &str = "chip";
 const P_BSP: &str = "bsp";
 const P_HAL: &str = "hal";
 const P_BUS: &str = "bus";
-const P_DEVICE: &str = "device";
 const P_ADDRESS: &str = "address";
 const P_FACET: &str = "facet";
 const P_ROLE: &str = "role";
@@ -367,18 +362,6 @@ pub fn decompose(spec: &ApplicationSpec) -> CompositionGraph {
     );
     g.edges.push(edge(edge::HAS_BOARD, ROOT, BOARD_NAME));
 
-    for (i, f) in spec.board_facts.iter().enumerate() {
-        let name = format!("board_fact.{i}");
-        g.nodes.push(
-            CompositionNode::new(node::BOARD_FACT, &name)
-                .with(P_BUS, json!(f.bus))
-                .with(P_DEVICE, json!(f.device))
-                .with(P_ADDRESS, json!(f.address))
-                .with(PROP_ORDER, json!(i)),
-        );
-        g.edges.push(edge(edge::HAS_BOARD_FACT, BOARD_NAME, &name));
-    }
-
     // Resources: the devices the application declares it composes against, in declaration order.
     for (i, r) in spec.resources.iter().enumerate() {
         let key = resource_node(&r.name);
@@ -569,17 +552,6 @@ pub fn reconstruct(g: &CompositionGraph) -> Result<ApplicationSpec, String> {
         },
         None => BoardChoice::default(),
     };
-    let board_facts = match board_node {
-        Some(b) => children(g, &b.name, edge::HAS_BOARD_FACT)
-            .into_iter()
-            .map(|n| BoardFact {
-                bus: prop_str(n, P_BUS).unwrap_or_default(),
-                device: prop_str(n, P_DEVICE).unwrap_or_default(),
-                address: prop_str(n, P_ADDRESS).unwrap_or_default(),
-            })
-            .collect(),
-        None => Vec::new(),
-    };
 
     let resources = children(g, &anchor.name, edge::HAS_RESOURCE)
         .into_iter()
@@ -688,7 +660,6 @@ pub fn reconstruct(g: &CompositionGraph) -> Result<ApplicationSpec, String> {
         framework,
         justification,
         board,
-        board_facts,
         resources,
         messages,
         units,
@@ -967,7 +938,7 @@ mod tests {
         assert_eq!(
             g.nodes.len(),
             16,
-            "anchor + board + 2 facts + 8 units + 4 messages"
+            "anchor + board + 2 resources + 8 units + 4 messages"
         );
         assert_eq!(
             g.edges.len(),
@@ -976,19 +947,19 @@ mod tests {
         );
         assert_eq!(count(&g, node::ANCHOR), 1);
         assert_eq!(count(&g, node::BOARD), 1);
-        assert_eq!(count(&g, node::BOARD_FACT), 2);
+        assert_eq!(count(&g, node::RESOURCE), 2);
         assert_eq!(count(&g, node::COMPONENT), 3);
         assert_eq!(count(&g, node::ACTOR), 5);
         assert_eq!(count(&g, node::MESSAGE), 4, "Tick/Reading/Report/Gesture");
         assert_eq!(edge_count(&g, edge::HAS_BOARD), 1);
         assert_eq!(edge_count(&g, edge::HAS_UNIT), 8);
         assert_eq!(edge_count(&g, edge::HAS_MESSAGE), 5);
-        // Board facts hang off the board, not the anchor.
-        assert_eq!(edge_count(&g, edge::HAS_BOARD_FACT), 2);
+        // Resources hang off the anchor, not the board: a device the application adds is its own.
+        assert_eq!(edge_count(&g, edge::HAS_RESOURCE), 2);
         assert!(g
             .edges
             .iter()
-            .any(|e| e.predicate == edge::HAS_BOARD_FACT && e.from_name == BOARD_NAME));
+            .any(|e| e.predicate == edge::HAS_RESOURCE && e.from_name == ROOT));
         // The composition's own wiring is a traversable relationship.
         assert!(g.edges.iter().any(|e| e.predicate == edge::USES
             && e.from_name == "sampler"
@@ -1134,7 +1105,7 @@ mod tests {
               "framework": "actors",
               "justification": "a battery-powered logger",
               "board": { "chip": "esp32c6", "bsp": "", "hal": "" },
-              "board_facts": [ { "bus": "i2c", "device": "sht20", "address": "0x40" } ],
+              "resources": [ { "name": "sht20", "role": "sensing.temperature", "via": "library", "bus": "i2c", "address": "0x40" } ],
               "units": [
                 { "id": "sht20", "kind": "component", "role": "driver", "source": "stub",
                   "bus": "i2c", "provides": "temperature" },
@@ -1176,7 +1147,6 @@ mod tests {
               "framework": "actors",
               "justification": "a PM2.5 meter whose sensor the application adds",
               "board": { "chip": "esp32s3", "bsp": "m5stack_core_s3", "hal": "m5unified" },
-              "board_facts": [ { "bus": "i2c", "device": "sps30", "address": "0x69" } ],
               "resources": [
                 { "name": "display", "role": "media.display", "via": "board" },
                 { "name": "pmu", "role": "power.pmu", "via": "board", "address": "0x34" },

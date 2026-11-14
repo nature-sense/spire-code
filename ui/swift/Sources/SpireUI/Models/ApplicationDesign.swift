@@ -24,37 +24,71 @@ struct ApplicationDesign: Codable, Equatable {
         }
     }
 
-    /// A device the *application* reaches at an address on a bus. `device` is a unit id, so a fact that
-    /// names no driver in the design is one a reviewer has to catch — the Rust side checks it too.
-    struct BoardFact: Codable, Equatable {
-        let bus: String
-        let device: String
+    /// A device the *application* declares it composes against. `via` says how it is reached, and
+    /// `bus`/`address` are the **board facts** — a bus and an address belong to the product, never to a
+    /// component, which is why they live on the resource that declares the device. The Rust side checks
+    /// the whole layer; this decodes what a reviewer reads.
+    struct Resource: Codable, Equatable {
+        let name: String
+        var roles: [String]?
+        var via: String?
+        var bus: String?
         var address: String?
 
-        /// One line of the review: `sps30 on i2c at 0x69`.
+        /// One line of the review: `sps30 on i2c at 0x69`, or `display` when it states neither.
         var summary: String {
+            var text = name
+            if let bus, !bus.trimmingCharacters(in: .whitespaces).isEmpty { text += " on \(bus)" }
             if let address, !address.trimmingCharacters(in: .whitespaces).isEmpty {
-                return "\(device) on \(bus) at \(address)"
+                text += " at \(address)"
             }
-            return "\(device) on \(bus)"
+            return text
         }
     }
 
-    /// A **message-set**: the several kinds of message one actor receives, written as a single type.
+    /// A **message the composition declares** — one of the three shapes the format allows.
     ///
-    /// An actor's `message` names a set by its id, so a reviewer reading `actor on supervision` cannot
-    /// tell what actually arrives until the kinds are shown beside it — which is the whole reason this
-    /// decodes the set rather than the id alone. The Rust side derives a `std::variant` of the kinds, so
-    /// a kind here is also a type another actor may name on its own.
-    struct MessageSet: Codable, Equatable {
+    /// An actor's `message` names one of these by its id, so a reviewer reading `actor on supervision`
+    /// cannot tell what actually arrives until the declaration is shown beside it. Rust's `MessageDecl`
+    /// allows three shapes and leaves out the half a declaration does not use, so all three arrive here
+    /// carrying only the keys they state:
+    ///
+    /// - a **set** states `kinds` — the several kinds one actor receives, derived as a `std::variant`;
+    /// - a **type** states `fields` — the members of a message another actor may name on its own;
+    /// - a **stub** states neither — the shape is left to the fill, and only the id is known.
+    ///
+    /// `kinds` is decoded as optional for exactly that reason: a required `kinds` is the reading a
+    /// set-shaped design suggests, and it is what makes a type-shaped file — `Reading` has fields and
+    /// no kinds — fail to open at all.
+    struct Message: Codable, Equatable {
         let id: String
-        let kinds: [String]
+        /// The kinds of a **set**; absent on a type or a stub.
+        var kinds: [String]?
+        /// The members of a **type**; absent on a set or a stub.
+        var fields: [MessageField]?
         var description: String?
 
-        /// One line of the review: `Reading, Command, Heartbeat — one actor receives any one of them`.
+        /// One line of the review — the shape made visible rather than named:
+        /// `Reading, Command, Heartbeat — one actor receives any one of them` for a set,
+        /// `counter: unsigned` for a type, and nothing for a stub, which states no shape yet.
         var summary: String {
-            "\(kinds.joined(separator: ", ")) — one actor receives any one of them"
+            if let kinds, !kinds.isEmpty {
+                return "\(kinds.joined(separator: ", ")) — one actor receives any one of them"
+            }
+            if let fields, !fields.isEmpty {
+                return fields
+                    .map { "\($0.name): \($0.type ?? "a type")" }
+                    .joined(separator: ", ")
+            }
+            return ""
         }
+    }
+
+    /// A **member** of a type-shaped message, as the composition states it: `counter: unsigned`.
+    struct MessageField: Codable, Equatable {
+        let name: String
+        var type: String?
+        var description: String?
     }
 
     let framework: String
@@ -64,26 +98,30 @@ struct ApplicationDesign: Codable, Equatable {
     /// person confirms the *words* as well as the graph.
     var description: String?
     let board: Board
-    var boardFacts: [BoardFact]?
-    /// The **message-sets** the design declares: the inboxes that take more than one kind of message. An
-    /// actor's `message` names one of these by id, which is why the review shows the set and its kinds
-    /// beside the actor rather than the id alone.
-    var messages: [MessageSet]?
+    var resources: [Resource]?
+    /// The **messages** the design declares: sets an actor receives as a variant, types it receives
+    /// whole, and stubs whose shape the fill writes. An actor's `message` names one of these by id,
+    /// which is why the review shows the declaration beside the actor rather than the id alone.
+    var messages: [Message]?
     let units: [Unit]
     var wiring: [String]?
-
-    enum CodingKeys: String, CodingKey {
-        case framework, justification, description, board, units, wiring, messages
-        case boardFacts = "board_facts"
-    }
 
     /// The line the application will state its framework with — the whole of what the choice becomes in
     /// the tree, which is why it is shown at review.
     var marker: String { "set(SPIRE_APPLICATION_FRAMEWORK \(framework))" }
 
-    var facts: [BoardFact] { boardFacts ?? [] }
+    /// The **board facts** the review shows: each device the application's *own* drivers reach, with the
+    /// bus and address it states — a fact no component may carry, and now a field of the resource that
+    /// declares the device. A `via: board` part is reached through the BSP, so it is not shown here.
+    var facts: [Resource] {
+        (resources ?? []).filter {
+            $0.via != "board"
+                && (!($0.bus ?? "").trimmingCharacters(in: .whitespaces).isEmpty
+                    || !($0.address ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
+        }
+    }
     var edges: [String] { wiring ?? [] }
-    var messageSets: [MessageSet] { messages ?? [] }
+    var declaredMessages: [Message] { messages ?? [] }
 
     /// The components, and the units that use them. The split is the one a reader needs: the first list
     /// is what the *library* is made of (and what has to exist before a build), the second is what this
@@ -174,6 +212,30 @@ struct ApplicationDesign: Codable, Equatable {
             default:
                 return "stage: pulls \(pulls ?? "nothing"), pushes \(pushes ?? "nothing")"
             }
+        }
+
+        /// The **words a unit's Write box starts from**: the design's own sentence about the unit
+        /// (its `description`) and the state it says the unit holds, joined with an em dash.
+        ///
+        /// The box asks what the unit *does*, which the design cannot supply on its own — but a design
+        /// that already states a sentence has said most of it, and an empty box would make the person
+        /// retype what the file already holds. A side the design does not state is left out rather
+        /// than written as a dangling dash; `nil` when the unit states neither, so an undescribed unit
+        /// keeps the empty box (and the empty box still means "nothing is invented").
+        var prefillText: String? {
+            let parts = [description, state]
+                .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            return parts.isEmpty ? nil : parts.joined(separator: " — ")
+        }
+
+        /// Whether this unit is the component the tree holds under `componentName`.
+        ///
+        /// A unit id is the design's (`air-quality`); a component directory is the scaffold's
+        /// `component_ident` (`air_quality`). The Write sheet knows only the directory name, so the
+        /// id is folded the same way before the two are compared.
+        func matches(componentName: String) -> Bool {
+            id.replacingOccurrences(of: "-", with: "_") == componentName
         }
     }
 }

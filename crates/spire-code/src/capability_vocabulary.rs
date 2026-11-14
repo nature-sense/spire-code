@@ -283,6 +283,7 @@ mod tests {
             ("sensing", "magnetometer"),
             ("sensing", "proximity"),
             ("sensing", "particulate"),
+            ("storage", "nvram"),
             ("timekeeping", "rtc"),
         ] {
             assert!(

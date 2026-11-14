@@ -137,15 +137,16 @@ the live ingest test. Two families:
   `esp-idf`, `esp-idf-lib` (ninety-odd device drivers), `esp-bsp`, `m5unified`, `esp-dl` (the
   on-device inference runtime), `waveshare`, `rust`.
 
-and a third entry that is neither, listed last in the same `BUNDLE` array (`:89`):
+and a third entry that is neither, listed last in the same `BUNDLE` array (`:46`):
 
-- **`device-facts`** (`DEVICE_FACTS_CORPUS`, `src/actors/rag_bundle.rs:98`) — one document per **part
-  number**, stating that part's *own* protocol: command words, framing, checksum, malformed replies.
-  It is the only corpus whose documents ship beside the manifest rather than being fetched by the
-  ingest config (`FACTS_DOCS`, `:122`) — `resources/device-facts/sht20.md` and `sht30.md` are compiled
-  in with `include_str!`, and a file sitting in the directory without an entry here is **not shipped at
-  all** (`:33`). `install_into` writes each manifest to `<store>/<corpus>/ingest.yaml` and the facts
-  documents to `<store>/device-facts/docs/<name>` (`:145`).
+- **`device-facts`** (`DEVICE_FACTS_CORPUS`, `src/actors/rag_bundle.rs:109`) — one document per **key**:
+  a **part number** stating that part's *own* protocol (command words, framing, checksum, malformed
+  replies), or a **board name** stating that board's wiring (pins, expander lines, rails). It is the
+  only corpus whose documents ship beside the manifest rather than being fetched by the ingest config
+  (`FACTS_DOCS`, `:145`) — `resources/device-facts/*.md` are compiled in with `include_str!`, and a
+  file sitting in the directory without an entry there is **not shipped at all** (`:37`).
+  `install_into` writes each manifest to `<store>/<corpus>/ingest.yaml` and the facts documents to
+  `<store>/device-facts/docs/<name>` (`:184`).
 
 ### Why two corpora are asked together
 
@@ -303,7 +304,7 @@ unit, which is carried into the generated headers as documentation rather than r
 2. every actor states a `message`, and every ramen stage a `pulls`/`pushes`;
 3. every reference resolves, and a dataflow has no cycle;
 4. every component is framework-agnostic — it knows no pins, address, task, mailbox or framework;
-5. every board fact names a driver in this spec;
+5. every driver has a `library`/`published` resource of its own name — where its bus and address live;
 6. nothing invented and unused — plus a **declared resource** behind every device a unit reaches, with
    **exactly one owner** for each such device.
 
@@ -732,10 +733,10 @@ prompts. A design or a rewrite is recomputed from facts each time, which is what
 
 1. **A person writes the composition.** A `composition.spire` against a library root that
    `declares_library` recognises: the board (`m5stack_core_s3`, chip `esp32s3`), an `actors` framework
-   with a sensor actor and a display actor, the wiring between them, board facts for the display, and a
-   `pm_sensor` driver marked `source: "stub"` because the library does not have it. If the person only
-   has words, `createProject/BriefApplication` reads them into a **brief** first — capabilities and
-   suggested units, and no board.
+   with a sensor actor and a display actor, the wiring between them, a `resources` block declaring the
+   display, and a `pm_sensor` driver marked `source: "stub"` because the library does not have it. If the
+   person only has words, `createProject/BriefApplication` reads them into a **brief** first —
+   capabilities and suggested units, and no board.
 2. **Review.** `createProject/ParseComposition` parses the file and `validate` checks the six rules
    exhaustively; anything wrong is refused **by name**, before a tree exists. Nothing is asked of a model,
    and what a person approves is exactly what gets scaffolded.

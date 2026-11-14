@@ -30,9 +30,9 @@ use crate::{
 use spire_core::actors::rag::{RagActor, RagMessage};
 use spire_core::actors::tool_providers::ToolRouterActor;
 use spire_core::actors::{
-    ActorSystem, ChatActor, ChatMessage, LlmActor, LlmConfig, LlmMessage, McpClientActor,
-    McpClientMessage, MemoryGraphActor, MemoryGraphMessage, ProgressActor, ProgressMessage,
-    SystemPromptActor, SystemPromptMessage, ToolsActor,
+    ActorSystem, ChatActor, ChatMessage, LlmActor, LlmConfig, LlmMessage, LlmRoleConfigs,
+    McpClientActor, McpClientMessage, MemoryGraphActor, MemoryGraphMessage, ProgressActor,
+    ProgressMessage, SystemPromptActor, SystemPromptMessage, ToolsActor,
 };
 use spire_core::build_types::ProjectStructure;
 use spire_core::models::embedding::Embedder;
@@ -354,7 +354,8 @@ fn init_actor_system() {
         let (intent_router_tx, _) = system.spawn(IntentRouterActor::new(memory_graph_tx.clone()));
         // ── LLM actor (used by ProjectCreation for plan/source generation) ──
         let mut llm_config = LlmConfig::default();
-        let (llm_tx, _) = system.spawn(LlmActor::new(llm_config.clone()));
+        let (llm_tx, _) =
+            system.spawn(LlmActor::new(LlmRoleConfigs::all_from(llm_config.clone())));
 
         // ── Register core services in the shared registry ──
         // Child actor systems look these up by name and cache the sender during init.
@@ -375,10 +376,11 @@ fn init_actor_system() {
         // Shared across all projects — independent of any project's graph.
         {
             llm_config = spire_core::config::load_global_llm_config();
+            let role_configs = spire_core::config::resolve_llm_configs();
             let (ltx, lrx) = tokio::sync::oneshot::channel();
             if llm_tx
                 .send(LlmMessage::UpdateConfig {
-                    config: llm_config.clone(),
+                    configs: role_configs,
                     reply_to: ltx,
                 })
                 .await

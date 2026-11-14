@@ -359,6 +359,43 @@ fn include_patterns_match_the_real_files_and_not_the_neighbours() {
         ("esp-dl", "/c/esp-detection/README.md", true),
         ("esp-dl", "/c/esp-detection/train.py", false),
         ("esp-dl", "/c/esp-detection/nn/", false),
+        // A graphics library: the handbook at both depths under `docs/src/` — which LVGL v9 writes
+        // in **`.mdx`**, so a `.md`-shaped pattern would ingest none of it and the corpus would come
+        // back empty rather than wrong — and the API headers, which sit beside their implementations
+        // rather than in an `include/` tree. Not the internals, not the v8 rename macros, not the C.
+        ("lvgl", "/c/lvgl/docs/src/index.mdx", true),
+        ("lvgl", "/c/lvgl/docs/src/widgets/arc.mdx", true),
+        (
+            "lvgl",
+            "/c/lvgl/docs/src/main-modules/display/setup.mdx",
+            true,
+        ),
+        ("lvgl", "/c/lvgl/src/lv_conf_internal.h", true),
+        ("lvgl", "/c/lvgl/src/core/lv_obj.h", true),
+        ("lvgl", "/c/lvgl/lv_conf_template.h", true),
+        ("lvgl", "/c/lvgl/README.md", true),
+        ("lvgl", "/c/lvgl/src/core/lv_obj.c", false),
+        ("lvgl", "/c/lvgl/src/misc/lv_style_private.h", false),
+        ("lvgl", "/c/lvgl/src/lvgl_private.h", false),
+        ("lvgl", "/c/lvgl/src/lv_api_map_v8.h", false),
+        // The library under test: its architecture and its orientation at the root — and the
+        // vendoring wrapper's own `README.md`, two levels down, which is claimed for exactly that
+        // reason (it is where `lv_conf.h`'s placement is explained and nowhere else). Not the
+        // components' sources, and not their build wiring.
+        ("spire-idf", "/c/spire-if/SPIRE.md", true),
+        ("spire-idf", "/c/spire-if/README.md", true),
+        ("spire-idf", "/c/spire-if/components/lvgl/README.md", true),
+        (
+            "spire-idf",
+            "/c/spire-if/components/st7789/st7789.cpp",
+            false,
+        ),
+        (
+            "spire-idf",
+            "/c/spire-if/components/st7789/CMakeLists.txt",
+            false,
+        ),
+        ("spire-idf", "/c/spire-if/main/build_harness.cpp", false),
     ];
 
     for (corpus, path, expected) in cases {
@@ -401,7 +438,9 @@ fn include_patterns_match_the_real_files_and_not_the_neighbours() {
 /// they are the pair a hardware task starts from: the first answers "has somebody written this
 /// device", the second "how is this board wired and brought up". `m5unified` and `waveshare` are the
 /// two **board** corpora the first real applications are built on: M5Stack's own HAL beside the
-/// vendor BSPs, and Waveshare's vendor BSPs and display drivers.
+/// vendor BSPs, and Waveshare's vendor BSPs and display drivers. `lvgl` is the third kind — a
+/// **graphics** library, vendored and pinned rather than fetched at configure time, and the one a
+/// display task is written against.
 #[test]
 fn the_embedded_corpora_are_in_the_bundle() {
     let corpora: Vec<&str> = BUNDLE.iter().map(|(corpus, _)| *corpus).collect();
@@ -413,9 +452,36 @@ fn the_embedded_corpora_are_in_the_bundle() {
         "esp-bsp",
         "m5unified",
         "waveshare",
+        "lvgl",
         "esp-dl",
         "rust",
     ] {
+        assert!(
+            corpora.contains(&expected),
+            "'{expected}' is missing from the bundle: {corpora:?}"
+        );
+    }
+}
+
+/// The **Spire** corpora are the documents of how this system works: the application's core, its
+/// actor layer, and the component library an ESP-IDF application is built on.
+///
+/// `spire-idf` is the one that closed a real gap, and the shape of that gap is worth keeping: the
+/// library's `SPIRE.md` already reached the fill prompt **verbatim**, as "library hints" — it is a
+/// `read_to_string` off the tree the application is built against (`idf_projects::library_hints`),
+/// so it needs no corpus at all. What did *not* exist was a corpus, which meant the library's own
+/// words were unsearchable everywhere else: a question asked outside the fill prompt ("how is a
+/// component composed here?", "what does this library deliberately leave to the application?") had
+/// nothing to rank against, and the failure reads as "retrieval knows nothing about this library".
+///
+/// The two routes are not substitutes. Hints are **authoritative and unranked** (one document, quoted
+/// whole); this corpus is **ranked and partial** (chunks, retrieved by similarity). Keeping both is
+/// what makes the loss of either visible: an empty corpus is not a missing architecture, and a stale
+/// hint file is not a missing corpus.
+#[test]
+fn the_spire_corpora_are_in_the_bundle() {
+    let corpora: Vec<&str> = BUNDLE.iter().map(|(corpus, _)| *corpus).collect();
+    for expected in ["spire-core", "spire-actor", "spire-idf"] {
         assert!(
             corpora.contains(&expected),
             "'{expected}' is missing from the bundle: {corpora:?}"

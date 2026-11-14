@@ -36,6 +36,7 @@ use spire_code::actors::{
 use spire_code::build::edit_history;
 use spire_code::build::idf_projects::{add_component, ComponentKind, LIBRARY_MARKER};
 use spire_core::actors::rag::{EmbedderService, RagActor, RagMessage};
+use spire_core::actors::LlmRoleConfigs;
 use spire_core::actors::MemoryGraphMessage as MgMsg;
 use spire_core::models::embedding::Embedder;
 use spire_core::models::memory_graph::{AttrNode, GraphEdge, RelationshipType};
@@ -206,12 +207,12 @@ impl Seam {
         let (chat_tx, _) = system.spawn(ChatActor::new());
         let (tools_tx, _) = system.spawn(ToolsActor::new(mock_sender()));
         let (mcp_tx, _) = system.spawn(McpClientActor::new());
-        let (llm_tx, _) = system.spawn(LlmActor::new(LlmConfig {
+        let (llm_tx, _) = system.spawn(LlmActor::new(LlmRoleConfigs::all_from(LlmConfig {
             api_url: url,
             // The actor refuses a request with no key and never checks it against anything.
             api_key: "test-key".to_string(),
             ..LlmConfig::default()
-        }));
+        })));
         let (system_tx, _) = system.spawn(SystemActor::new());
         let (coord, _) = system.spawn(CoordinatorActor::new(
             chat_tx,
@@ -613,12 +614,12 @@ impl UnitSeam {
         let (mcp_tx, _) = system.spawn(McpClientActor::new());
         let log = Arc::new(Mutex::new(Vec::new()));
         let url = fake_llm_logging(vec!["NONE".to_string()], log.clone());
-        let (llm_tx, _) = system.spawn(LlmActor::new(LlmConfig {
+        let (llm_tx, _) = system.spawn(LlmActor::new(LlmRoleConfigs::all_from(LlmConfig {
             api_url: url,
             // The actor refuses a request with no key and never checks it against anything.
             api_key: "test-key".to_string(),
             ..LlmConfig::default()
-        }));
+        })));
         let (system_tx, _) = system.spawn(SystemActor::new());
         let (coord, _) = system.spawn(CoordinatorActor::new(
             chat_tx,

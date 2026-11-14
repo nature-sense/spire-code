@@ -238,6 +238,20 @@ pub struct ScaffoldFile {
     /// Source stubs are fillable. Default = structural (conservative).
     #[serde(default = "default_true")]
     pub structural: bool,
+    /// True when the file is the **library author's own prose about the library** rather than the
+    /// scaffold's wiring.
+    ///
+    /// A different question from `structural`, which says who may write the file *now*. A scaffold
+    /// writes an author-owned file exactly **once** — when it creates the tree — and never revises it
+    /// afterwards: `SPIRE.md` (a library's architecture) and `README.md` (how it is meant to be read)
+    /// state what the library *is*, so a template's newer copy is not an improvement to them but a
+    /// replacement of them with a blank. A tool that re-materializes an existing library consults this
+    /// to decide what it may overwrite, and the file it would otherwise clobber is the very one
+    /// `library_hints` quotes into the fill prompt as authoritative.
+    ///
+    /// Default false: only a scaffold that knows a file is prose marks it.
+    #[serde(default)]
+    pub author_owned: bool,
     /// Source role of a FILLABLE file so the contract distinguishes a HAL
     /// implementation from plain app source. Empty = not fillable / structural.
     #[serde(default, skip_serializing_if = "Option::is_none")]

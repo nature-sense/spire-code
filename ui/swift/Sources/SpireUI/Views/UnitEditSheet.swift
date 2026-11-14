@@ -6,7 +6,8 @@ import SwiftUI
 /// removed, because the composition says it exists. What *can* change is its code, and that write is
 /// built from the **reviewed design** the application carries (`SPIRE.application.json`) rather than from
 /// a datasheet: the box asks what the unit does with the message it receives, or with the value it pulls.
-/// That is the part no design can supply, which is why it is the only thing asked for here.
+/// That is the part no design can supply *on its own*, which is why it is the only thing asked for here —
+/// and why the box starts from the design's own words when it states them.
 ///
 /// The **chip** picker is here for the same reason it is on a component: the host test always runs, and
 /// naming a chip adds its build as a *second* gate. Host-only is the honest default — it is the check
@@ -32,6 +33,8 @@ struct UnitEditSheet: View {
     @State private var chip = ""
     @State private var chips: [Platform] = []
     @State private var described: String = ""
+    /// Whether the box started from the design's own words rather than the person's typing.
+    @State private var prefilled = false
     @State private var running = false
     @State private var step = ""
     @State private var failure: String?
@@ -123,6 +126,9 @@ struct UnitEditSheet: View {
         .frame(width: 520)
         .background(theme.background)
         .task { await loadChips() }
+        // The design is read in its own task: it is not the picker's source, and a slow registry
+        // must not hold back the words the box starts from.
+        .task { await prefill() }
     }
 
     /// What the box is for, in this unit's terms.
@@ -131,13 +137,18 @@ struct UnitEditSheet: View {
     }
 
     /// The design states what a unit **is** — its message, its state, its peers, the values on its
-    /// edges — and says nothing about what it **does**. So an empty box means nothing is invented: the
-    /// design's shape is kept and the component's `TODO`s stay.
+    /// edges — and, when the person wrote one, a sentence about what it does. So an empty box means
+    /// nothing is invented: the design's shape is kept and the component's `TODO`s stay. A box that
+    /// started from the design's sentence says so, because that sentence is not the person's.
     private var descriptionHint: String {
         if described.isEmpty {
             return "What this unit does with what it receives or pulls — the part the design cannot "
                  + "supply. Left empty, nothing is invented: the component keeps its TODOs and the "
                  + "design's shape is unchanged."
+        }
+        if prefilled {
+            return "Prefilled from the design's own words for this unit — its description and the "
+                 + "state it holds. Edit them freely: what is written is built from this box."
         }
         return "Written from this alone, and from the design the application carries: no algorithm, no "
              + "constant and no peer you were not given is assumed."
@@ -154,6 +165,29 @@ struct UnitEditSheet: View {
         chips = await bridge.fetchPlatforms()
             .filter { $0.os == "esp-idf" && $0.kind == "chip" }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    /// **Start the box from the design's own words for this unit.**
+    ///
+    /// The composition already states a sentence about an actor (its `description`) and the state it
+    /// holds; both are what the design knows about what the unit *is*, and a person about to say what
+    /// it should do should not have to retype them. The two are joined with an em dash, and a side the
+    /// design does not state is left out rather than written as a dangling dash.
+    ///
+    /// It fills only an **empty** box, checked again after the read: a person who has begun typing
+    /// before the design arrives keeps what they wrote. A project with no composition — or a unit the
+    /// composition does not describe — leaves the box empty, which still means "nothing is invented".
+    private func prefill() async {
+        guard described.isEmpty else { return }
+        let found = await bridge.fetchApplicationDesign(root: root)
+        guard described.isEmpty,
+              let matched = found.design?.composition.first(where: {
+                  $0.matches(componentName: unit.name)
+              }),
+              let text = matched.prefillText
+        else { return }
+        described = text
+        prefilled = true
     }
 
     private func write() {

@@ -69,11 +69,6 @@ resources:                # the devices the application declares (optional)
     roles: [media.display]
     via: board
 
-board_facts:              # bus + address per driver component (optional)
-  - bus: i2c
-    device: sps30
-    address: "0x69"
-
 messages:                 # the shapes stated once: the types and the sets (optional)
   - id: screen_update
     kinds: [Reading, Gesture]
@@ -107,8 +102,8 @@ power:                    # the facets, when the composition has them (optional)
 ```
 
 That skeleton is a **complete composition**: it parses, and it validates — `display` has exactly one
-owner (`view`), `sps30` is reached by a board fact and used by `sampler`, `view`'s inbox is the declared
-`screen_update` set that an actor names, and nothing is left unreferenced.
+owner (`view`), `sps30` is reached as a `library` resource and used by `sampler`, `view`'s inbox is the
+declared `screen_update` set that an actor names, and nothing is left unreferenced.
 
 ## Top level
 
@@ -120,7 +115,6 @@ Every key of `ApplicationSpec`, in the order `render_composition` writes them:
 | `framework` | **yes** | `actors` \| `ramen` | the composition idiom the whole file is written for |
 | `justification` | no | one line | why this framework, for the person confirming it |
 | `board` | **yes** | mapping | chip, BSP, HAL — see [`board`](#board) |
-| `board_facts` | no | list | how each driver is reached — see [`board_facts`](#board_facts) |
 | `resources` | no | list | the devices declared — see [`resources`](#resources) |
 | `messages` | no | list | the shapes stated once — types and sets — see [`messages`](#messages) |
 | `units` | **yes** | list | the units of work — see [`units`](#units) |
@@ -207,7 +201,8 @@ resources:
 **`roles` is a list because a part can be more than one thing at once.** The SHT20 is
 `sensing.temperature` *and* `sensing.humidity`; one device, one resource, every capability it provides.
 Each path is checked against the **capability vocabulary** (`capability_vocabulary::is_known_path`):
-`media.display`, `sensing.particulate`, `timekeeping.rtc`, and nested paths like `media.video.encode`
+`media.display`, `sensing.particulate`, `timekeeping.rtc`, `storage.nvram` (the chip's flash-backed
+NVRAM), and nested paths like `media.video.encode`
 are names a device may take. A path the vocabulary does not know is a **misspelling** rather than a new
 thing — the difference being that someone named the new one — so it is refused rather than read as "this
 application has none". A bare `role: "sensing.temperature"` is accepted as **sugar** for a one-element
@@ -227,35 +222,11 @@ interchangeable downstream:
   Component Registry.
 
 `bus` is the wiring **function** the part is reached on, not a protocol: a driver's own `bus` is the
-protocol it speaks (`i2c`), while a resource's is where the wires are (`grove.a`) — which is why the two
-are different fields that never disagree. `address` may also appear in a `board_fact` for the same
-driver; stating it twice is fine, disagreeing is not (*"one device has one address"*).
-
-## `board_facts`
-
-How the application **reaches** a device it drives — the application's fact, never a component's. A
-component takes a bus handle and knows no address; the address lives here, in the one place that knows
-the product.
-
-```yaml
-board_facts:
-  - bus: i2c
-    device: sht20
-    address: "0x40"
-```
-
-| key | required | notes |
-| --- | --- | --- |
-| `bus` | **yes** | the wiring function, e.g. `i2c` |
-| `device` | **yes** | the **unit id** of the driver component this fact reaches |
-| `address` | no | e.g. `"0x69"` — quoted as a house rule |
-
-Each fact must name a **driver component** in this spec: naming an actor, a library or a unit that does
-not exist is refused, because a board fact is how a *driver* is reached. Onboard devices (a display, a
-touch panel, a battery gauge) come from the board — declare them in `resources` with `via: board`; they
-are not board facts. Addresses are quoted by convention: the reader keeps a scalar's text in a string
-field either way, but a quoted address means the same thing in every YAML parser and reads as text
-rather than a number.
+protocol it speaks (`i2c`), while a resource's is where the wires are (`grove.a`). And `address` is the
+one place a device's address is stated — the driver component takes a bus handle and knows no address, so
+the address, like the wiring function, lives here, in the one place that knows the product. Addresses are
+quoted by convention (`"0x69"`): the reader keeps a scalar's text in a string field either way, but a
+quoted address means the same thing in every YAML parser and reads as text rather than a number.
 
 ## `messages`
 
@@ -358,7 +329,7 @@ make it framework-dependent).
 
 | key | required | notes |
 | --- | --- | --- |
-| `id` | **yes** | the name everything else refers to it by — `wiring`, `uses`, `sends_to`, board facts, resource names. Lower_snake, and **unique**: two units sharing one id make every one of those ambiguous |
+| `id` | **yes** | the name everything else refers to it by — `wiring`, `uses`, `sends_to`, resource names. Lower_snake, and **unique**: two units sharing one id make every one of those ambiguous |
 | `kind` | **yes** | `component` \| `actor` \| `stage` |
 | `description` | no | the unit in **English** — see [Prose](#prose-the-description-fields) |
 | `provides` | no | **one line** a reviewer reads: what this unit is for |
@@ -634,7 +605,7 @@ exceptions worth knowing:
 - a `sleeps: false` writes no key at all.
 
 Because omitted optionals parse (`#[serde(default)]`), a composition that says nothing about
-`board_facts`, `resources` or a facet is complete, not truncated.
+`resources` or a facet is complete, not truncated.
 
 ## What `validate` refuses
 
@@ -655,9 +626,8 @@ The precondition and the seven rules:
    composition, and this composes nothing."*
 1. **One framework, one kind per unit, one unit per id.** Every non-component unit must be the kind the
    framework implies (`actors`→`actor`, `ramen`→`stage`); a mixed application is refused by name. Two
-   units sharing an id are refused, because an id is what the wiring, the board facts, `uses` and
-   `sends_to` refer to, and `unit(id)` would answer with the first — the second would read as though it
-   did not exist.
+   units sharing an id are refused, because an id is what the wiring, `uses` and `sends_to` refer to, and
+   `unit(id)` would answer with the first — the second would read as though it did not exist.
 2. **Every actor states a `message`; every stage states a port.** An actor *is* a message type, and the
    compile cannot infer one; a stage with neither `pulls` nor `pushes` is nowhere in the chain. The rule
    is that the field is **stated** — one name. How many kinds of message that one type carries is its
@@ -674,10 +644,12 @@ The precondition and the seven rules:
    `role` is refused; a `driver` states a `bus` (unless `published`); a `library` names none; a
    `published` component carries its `registry` name and an `existing`/`stub` one does not; and any
    component carrying `message`, `state`, `ports`, `sends_to` or `uses` is refused.
-5. **Every board fact reaches a driver.** A board fact naming a non-driver unit, or a unit that does not
-   exist, is refused — a board fact is how a *driver* is reached.
-6. **Nothing invented and unused.** A unit referenced by no wiring edge, no `sends_to`, no `uses` and no
-   board fact is refused: *"an invented unit nobody uses is either a mistake or work that belongs to
+5. **Every driver is declared as a resource.** Every `role: driver` component must have a
+   `library`/`published` resource of the same name. A driver's bus and address live in that resource,
+   which is the one place they are stated, so a driver without one is a device reached by a `uses` but
+   with nowhere its address is written down.
+6. **Nothing invented and unused.** A unit referenced by no wiring edge, no `sends_to` and no `uses` is
+   refused: *"an invented unit nobody uses is either a mistake or work that belongs to
    another spec."*
    A message declaration is referenced the same way — an actor's `message`, a stage's port, or a set's
    `kinds` names it — so a **set** no actor receives is refused for the same reason, and so is a **type**
@@ -685,8 +657,8 @@ The precondition and the seven rules:
 7. **The declared resources hold together.** A resource `name` must be a bare identifier and unique; it
    must name at least one capability and every `role` must be a path the vocabulary knows; it must state
    a `via`; a `via: board` resource may not share its name with a unit; a `library`/`published` resource
-   must have a driver component of that name; an address stated both here and in a board fact must
-   agree; and each resource must have **exactly one owner** — the unit whose `uses` names it. A resource
+   must have a driver component of that name; and each resource must have **exactly one owner** — the
+   unit whose `uses` names it. A resource
    nobody owns was declared for nothing; a resource two units own is *shared*, which the actor model
    forbids (a device has one driver and one place its state lives; every other unit reaches it by
    messaging its owner).
@@ -738,6 +710,14 @@ resources:
   - { name: battery,     roles: [power.battery],                                   via: board }
   - { name: sps30,       roles: [sensing.particulate],   bus: i2c, address: "0x69", via: library }
   - { name: sht20,       roles: [sensing.temperature, sensing.humidity], bus: i2c, address: "0x40", via: library }
+
+messages:                             # the shapes stated once: a type and a set
+  - id: Reading                       # a type — the fields that cross the edge
+    fields:
+      - { name: pm_2_5, type: uint16, description: "PM2.5 as a raw count, µg/m³" }
+      - { name: pm_10,  type: uint16 }
+  - id: screen_update                 # a set — the kinds the view receives
+    kinds: [Reading, Gesture]
 ```
 
 and how each rule is met:
@@ -749,13 +729,13 @@ and how each rule is met:
   owner below.
 - **An added part shares its driver's name — one device, one word.** `sps30` and `sht20` are both a
   declared resource and the `component` that drives them, so the word a `uses` speaks is the same word.
-- **The address is stated once per device, in two planes that agree.** `sht20` is `0x40` in `resources`
-  *and* in `board_facts` — the same literal, which is what the check requires.
+- **The address is stated once, on the device.** `sht20` is `0x40` in `resources` — the one place a
+  device's address lives; the driver component above it takes a bus handle and knows no address.
 - **Every declared resource has exactly one owner.** `display`→`view`, `touch_panel`→`touch`,
   `battery`→`power`, `sps30`&`sht20`→`sampler` — each held in one actor's state; `power` reports the
   battery *to* `view` rather than reading the screen itself.
 - **Nothing is invented or unused.** `moving_average` is referenced by `air_quality`'s `uses`; every unit
-  is an endpoint of a wiring edge, a `sends_to` target, a `uses` name or a board fact.
+  is an endpoint of a wiring edge, a `sends_to` target or a `uses` name.
 - **The facets annotate units, and state only product-wide facts.** The unit `power` carries
   `sleeps`/`wake` for the power facet; the `power:` block states the budget and the target — the same
   word `power` in two planes, which is legal.

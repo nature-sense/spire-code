@@ -38,8 +38,8 @@ struct DesignReviewView: View {
             )
 
             section(
-                "Message sets (\\(design.messageSets.count))",
-                lines: design.messageSets.map { ($0.id, $0.summary) },
+                "Messages (\(design.declaredMessages.count))",
+                lines: design.declaredMessages.map { ($0.id, $0.summary) },
                 empty: "none — every actor receives a single kind"
             )
 

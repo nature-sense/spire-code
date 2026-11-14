@@ -21,10 +21,10 @@
 //!   state behind it), or a ramen `stage` (a pair of ports);
 //! * **wiring** — which unit talks to which, stated rather than implied;
 //! * **resources** — the devices the application declares it composes against, each with the
-//!   capability — or capabilities — it *is* and how it is reached (a part of the board, or a driver
-//!   this project has, writes, or depends on);
-//! * **board facts** — the pins, buses and addresses, which belong to the **application** and never to
-//!   a component (the rule the whole component library rests on);
+//!   capability — or capabilities — it *is*, how it is reached (a part of the board, or a driver
+//!   this project has, writes, or depends on), and the pins, buses and addresses it sits on, which
+//!   belong to the **application** and never to a component (the rule the whole component library
+//!   rests on);
 //! * the **board** itself, and the **framework** the above is written for.
 //!
 //! That is the review: a person reads that `sps30` is a driver, `air_quality` wraps `moving_average`,
@@ -53,9 +53,10 @@
 //!
 //! [`validate`] checks eight things, each one a failure that would otherwise reach the compiler or a
 //! board: no mixed frameworks, a message for every actor, every edge resolving, components that are
-//! framework-agnostic, board facts that belong to a driver, nothing invented-and-unused, a
-//! **declared resource** behind every device a unit reaches, and **exactly one owner** for each such
-//! resource — a device is held in one actor's state, and every other actor messages that owner.
+//! framework-agnostic, every driver declared as a **resource** of its own name (where its bus and
+//! address live), nothing invented-and-unused, a **declared resource** behind every device a unit
+//! reaches, and **exactly one owner** for each such resource — a device is held in one actor's state,
+//! and every other actor messages that owner.
 //!
 //! What it deliberately does **not** promise is the type-level half — that a message is trivially
 //! copyable and default-constructible. A spec names a message; whether that name is a type the
@@ -158,7 +159,7 @@ pub enum UnitSource {
 /// cannot quietly grow a `message`, which would make it framework-dependent.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Unit {
-    /// The name the spec, the wiring and the board facts refer to it by. Becomes the component
+    /// The name the spec, the wiring and `uses` refer to it by. Becomes the component
     /// directory or the class name, so it is lower_snake.
     pub id: String,
     pub kind: UnitKind,
@@ -259,19 +260,6 @@ pub struct BoardChoice {
     pub hal: String,
 }
 
-/// One board fact: how the application reaches a device it drives.
-///
-/// The application's, never a component's. A component takes a bus handle and knows no address; the
-/// address lives here, in the one place that knows the product.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct BoardFact {
-    pub bus: String,
-    /// The **unit id** of the driver component this fact reaches.
-    pub device: String,
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub address: String,
-}
-
 /// How a declared [`Resource`] is reached by the composition.
 ///
 /// The three answers are the three places the *code that talks to the part* can be, and they are not
@@ -330,8 +318,9 @@ pub struct Resource {
     /// are, which is why the two are different fields that never disagree.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub bus: String,
-    /// Its I²C address, when it has one. A resource and the board fact for the same driver state one
-    /// address, so when both are present they have to agree — see [`validate`].
+    /// Its I²C address, when it has one. The one place a device's address is stated: the driver
+    /// component takes a bus handle and knows no address, so the address lives here, in the one place
+    /// that knows the product.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub address: String,
 }
@@ -502,8 +491,6 @@ pub struct ApplicationSpec {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub justification: String,
     pub board: BoardChoice,
-    #[serde(default)]
-    pub board_facts: Vec<BoardFact>,
     /// The **resources** this application declares: the devices it may reach. Every unit's `uses`
     /// reaches one of these, so a device nobody declared is a device this application does not have —
     /// which is the rule that makes "nothing invented" checkable rather than a hope. See [`Resource`].
@@ -542,7 +529,7 @@ impl ApplicationSpec {
         self.units.iter().find(|u| u.id == id)
     }
 
-    /// A unit's id as a key — the identity a wiring edge and a board fact refer to.
+    /// A unit's id as a key — the identity a wiring edge and a `uses` refer to.
     fn ids(&self) -> BTreeSet<&str> {
         self.units.iter().map(|u| u.id.as_str()).collect()
     }
@@ -679,14 +666,14 @@ pub fn validate(spec: &ApplicationSpec) -> Result<(), Vec<String>> {
             ));
         }
     }
-    // Identity is what the wiring, the board facts, `uses` and `sends_to` are *by*, so two units with
+    // Identity is what the wiring, `uses` and `sends_to` are *by*, so two units with
     // one id make every one of those ambiguous — and `unit(id)` would answer with the first, so the
     // spec would read as though the second did not exist.
     let mut seen: BTreeSet<&str> = BTreeSet::new();
     for unit in &spec.units {
         if !seen.insert(unit.id.as_str()) {
             problems.push(format!(
-                "'{}' is declared twice — an id is what the wiring, the board facts, `uses` and \
+                "'{}' is declared twice — an id is what the wiring, `uses` and \
                  `sends_to` refer to, so two units cannot share one",
                 unit.id
             ));
@@ -1012,22 +999,27 @@ pub fn validate(spec: &ApplicationSpec) -> Result<(), Vec<String>> {
         }
     }
 
-    // 5. A board fact reaches a driver in this spec — not a device nobody drives.
-    for fact in &spec.board_facts {
-        match spec.unit(&fact.device) {
-            Some(unit)
-                if unit.kind == UnitKind::Component
-                    && unit.role == Some(ComponentRole::Driver) => {}
-            Some(_) => problems.push(format!(
-                "the board fact for '{}' names a unit that is not a driver component — a board fact \
-                 is how a driver is *reached*, so it belongs to one",
-                fact.device
-            )),
-            None => problems.push(format!(
-                "the board fact names '{}', which is not a unit in this spec — onboard devices (a \
-                 display, a touch panel, a battery gauge) come from the board, not from board facts",
-                fact.device
-            )),
+    // 5. Every driver the application has is **declared**: a driver's bus and address live in a
+    // `resources` entry of the driver's own name (`via: library`/`published`). That is the one place
+    // they are stated, so a driver with no such resource would be a device reached by a `uses` but
+    // with nowhere its address is written down.
+    for unit in &spec.units {
+        if unit.kind == UnitKind::Component && unit.role == Some(ComponentRole::Driver) {
+            let declared = spec.resources.iter().any(|resource| {
+                resource.name == unit.id
+                    && matches!(
+                        resource.via,
+                        Some(ResourceVia::Library | ResourceVia::Published)
+                    )
+            });
+            if !declared {
+                problems.push(format!(
+                    "the driver '{}' is not declared as a resource — a driver's bus and address live \
+                     in a `resources` entry of its own name (`via: library`/`published`), which is the \
+                     one place they are stated",
+                    unit.id
+                ));
+            }
         }
     }
 
@@ -1047,13 +1039,12 @@ pub fn validate(spec: &ApplicationSpec) -> Result<(), Vec<String>> {
                 .iter()
                 .flat_map(|u| u.uses.iter().map(String::as_str)),
         )
-        .chain(spec.board_facts.iter().map(|f| f.device.as_str()))
         .collect();
     for unit in &spec.units {
         if !referenced.contains(unit.id.as_str()) {
             problems.push(format!(
-                "'{}' is referenced by no wiring edge, no `sends_to`, no `uses` and no board fact — \
-                 an invented unit nobody uses is either a mistake or work that belongs to another spec",
+                "'{}' is referenced by no wiring edge, no `sends_to` and no `uses` — an invented \
+                 unit nobody uses is either a mistake or work that belongs to another spec",
                 unit.id
             ));
         }
@@ -1184,20 +1175,6 @@ pub fn validate(spec: &ApplicationSpec) -> Result<(), Vec<String>> {
                 if resource.via == Some(ResourceVia::Published) { "published" } else { "library" }
             )),
             _ => {}
-        }
-        // The one place the older `board_facts` and these resources overlap: the address of one
-        // device. Stating it twice is fine; disagreeing is not, because one of the two would be a lie.
-        if let Some(fact) = spec.board_facts.iter().find(|f| f.device == resource.name) {
-            if !fact.address.trim().is_empty()
-                && !resource.address.trim().is_empty()
-                && fact.address != resource.address
-            {
-                problems.push(format!(
-                    "the resource '{}' is at {} and its board fact says {} — one device has one \
-                     address",
-                    resource.name, resource.address, fact.address
-                ));
-            }
         }
     }
 
@@ -2171,8 +2148,9 @@ pub struct ComponentPlan {
 /// makes it testable without a library on disk.
 ///
 /// Composing units are not components and are not here: an actor is written into the application's
-/// `main/`, not into the library. Neither are board facts — a component owns no address, which is the
-/// rule that keeps it reusable, so they stay the application's.
+/// `main/`, not into the library. Neither are a driver's bus and address — a component owns no
+/// address, which is the rule that keeps it reusable, so they stay the application's, in the
+/// resource that declares the device.
 pub fn component_plan(application: &ApplicationSpec, has: impl Fn(&str) -> bool) -> ComponentPlan {
     let mut plan = ComponentPlan::default();
     for unit in application
@@ -2261,9 +2239,11 @@ pub mod examples {
       "framework": "actors",
       "justification": "a touch UI, a reading a second and a battery gauge — interactive, human timescale",
       "board": { "chip": "esp32s3", "bsp": "m5stack_core_s3", "hal": "m5unified" },
-      "board_facts": [
-        { "bus": "i2c", "device": "sps30", "address": "0x69" },
-        { "bus": "i2c", "device": "sht20", "address": "0x40" }
+      "resources": [
+        { "name": "sps30", "role": "sensing.particulate", "via": "library",
+          "bus": "i2c", "address": "0x69" },
+        { "name": "sht20", "role": "sensing.temperature", "via": "library",
+          "bus": "i2c", "address": "0x40" }
       ],
       "units": [
         { "id": "sps30", "kind": "component", "role": "driver", "source": "stub",
@@ -2302,8 +2282,8 @@ pub mod examples {
     ///
     /// **The camera is the board's**, and that is why it is not written down: the BSP carries the
     /// MIPI-CSI camera along with the pins, the display and the dependency set, so by the board
-    /// paragraph's own rule it is *neither a unit nor a board fact* — `capture` reads it through the
-    /// board. Which leaves `esp_dl` as the application's only unit.
+    /// paragraph's own rule it is *neither a unit nor a declared resource* — `capture` reads it
+    /// through the board. Which leaves `esp_dl` as the application's only unit.
     ///
     /// And it is the canonical **`published`** component: `esp_dl` is not written here at all — the
     /// runtime is Espressif's, and the application *depends on* it (`espressif/esp-dl`), which the
@@ -2448,9 +2428,8 @@ mod tests {
         let by_id = |id: &str| spec.units.iter().find(|u| u.id == id).expect(id);
         assert!(by_id("capture").pushes.is_some() && by_id("capture").pulls.is_none());
         assert!(by_id("save_image").pulls.is_some() && by_id("save_image").pushes.is_none());
-        // The camera is the **board's** — the BSP carries it — so it is neither a unit nor a board fact,
-        // and the source stage names nothing: it reads the device through the board.
-        assert!(spec.board_facts.is_empty(), "{:?}", spec.board_facts);
+        // The camera is the **board's** — the BSP carries it — so it is neither a unit nor a declared
+        // resource, and the source stage names nothing: it reads the device through the board.
         assert!(by_id("capture").uses.is_empty());
         // The one unit is the published runtime, which the detector wraps.
         assert_eq!(spec.units.len(), 6);
@@ -2462,6 +2441,9 @@ mod tests {
       "framework": "actors",
       "justification": "a supervisor that reacts to a reading, a command and a heartbeat",
       "board": { "chip": "esp32s3", "bsp": "m5stack_core_s3" },
+      "resources": [
+        { "name": "sensor", "role": "sensing.temperature", "via": "library", "bus": "i2c" }
+      ],
       "messages": [
         { "id": "supervision", "kinds": ["Reading", "Command", "Heartbeat"] }
       ],
@@ -2552,6 +2534,9 @@ mod tests {
       "framework": "actors",
       "justification": "a reading whose shape the design states rather than leaving to the fill",
       "board": { "chip": "esp32s3", "bsp": "m5stack_core_s3" },
+      "resources": [
+        { "name": "sensor", "role": "sensing.particulate", "via": "library", "bus": "i2c" }
+      ],
       "messages": [
         { "id": "Reading",
           "description": "One SPS30 sample, as the driver reported it.",
@@ -2753,16 +2738,6 @@ mod tests {
     }
 
     #[test]
-    fn a_board_fact_for_something_that_is_not_a_driver_is_refused() {
-        let problems = refusal(
-            PM25_METER,
-            r#"{ "bus": "i2c", "device": "sht20", "address": "0x40" }"#,
-            r#"{ "bus": "i2c", "device": "moving_average", "address": "0x40" }"#,
-        );
-        refused(&problems, "is not a driver component");
-    }
-
-    #[test]
     fn an_invented_unit_nobody_uses_is_refused() {
         // Dropping the `uses` leaves `moving_average` referenced by nothing at all.
         let problems = refusal(PM25_METER, r#""uses": ["moving_average"], "#, "");
@@ -2818,6 +2793,15 @@ mod tests {
                 unit.bus = None;
             }
         }
+        // A driver is declared as a resource of its own name — and a `published` one counts: it names
+        // the registry component rather than a bus, which is why a published driver needs none.
+        published_driver.resources.push(Resource {
+            name: "esp_dl".to_string(),
+            roles: vec!["compute.ml".to_string()],
+            via: Some(ResourceVia::Published),
+            bus: String::new(),
+            address: String::new(),
+        });
         validate(&published_driver).expect("a published driver with no bus validates");
 
         // The same component written here does need one: the contrast is the whole point of the rule.
@@ -2979,7 +2963,7 @@ mod tests {
 
     #[test]
     fn a_unit_declared_twice_is_refused() {
-        // An id is what the wiring, the board facts, `uses` and `sends_to` refer *by*, so two units
+        // An id is what the wiring, `uses` and `sends_to` refer *by*, so two units
         // sharing one makes every one of those ambiguous — and `unit(id)` would answer with the first,
         // reading as though the second did not exist.
         let doubled = PM25_METER.replace(
@@ -3737,8 +3721,6 @@ mod tests {
             by_id("air_quality").uses,
             vec!["moving_average".to_string()]
         );
-        // A quoted address is the string the driver wants, not the integer YAML would read.
-        assert_eq!(spec.board_facts[0].address, "0x69");
         // And the **resources** layer is in the file a person opens, not only in the prompt: the example
         // is what teaches the format, so a layer missing from it is a layer nobody writes.
         let display = spec
@@ -3750,7 +3732,7 @@ mod tests {
             .resource("sps30")
             .expect("the added sensor is declared");
         assert_eq!(sps30.via, Some(ResourceVia::Library));
-        assert_eq!(sps30.address, "0x69", "the same literal as its board fact");
+        assert_eq!(sps30.address, "0x69", "a quoted address keeps its text");
         assert_eq!(spec.resources.len(), 5, "the example shows the layer whole");
         // The facet annotations converge into the units, not into a block of their own.
         assert!(by_id("sampler").sleeps);
@@ -3786,17 +3768,40 @@ mod tests {
         assert!(by_id("sps30").description.is_none());
 
         // And the **messages** layer is in the file for the same reason the resources layer is: the example
-        // is what teaches the format, so a layer missing from it is a layer nobody writes. The view's inbox
-        // is a declared set, and the actor speaks the set's id rather than a bare struct.
+        // is what teaches the format, so a layer missing from it is a layer nobody writes. It holds both
+        // kinds of declaration — a **type** with fields, and a **set** whose kinds include that type.
+        let reading = spec
+            .messages
+            .iter()
+            .find(|d| d.id == "Reading")
+            .expect("the reading air_quality posts is declared as a type");
         assert_eq!(
-            spec.messages.len(),
-            1,
-            "the example declares one message-set"
+            reading
+                .fields
+                .iter()
+                .map(|f| f.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["pm_2_5", "pm_10"],
+            "the declared type carries the fields the design decided"
         );
-        assert_eq!(spec.messages[0].id, "screen_update");
+        assert_eq!(reading.fields[0].r#type.as_deref(), Some("uint16"));
         assert_eq!(
-            spec.messages[0].kinds,
-            vec!["Report".to_string(), "Gesture".to_string()]
+            reading.fields[0].description.as_deref(),
+            Some("PM2.5 as a raw count, µg/m³")
+        );
+        assert_eq!(
+            reading.fields[1].description, None,
+            "a field may omit its description"
+        );
+        let set = spec
+            .messages
+            .iter()
+            .find(|d| d.id == "screen_update")
+            .expect("the view's inbox is a declared set");
+        assert_eq!(
+            set.kinds,
+            vec!["Reading".to_string(), "Gesture".to_string()],
+            "the set's kinds are shared types, and a declared one is named by id"
         );
         assert_eq!(
             by_id("view").message.as_deref(),
@@ -3902,15 +3907,12 @@ mod tests {
         for written in ["0x69", "\"0x69\""] {
             let text = format!(
                 "framework: actors\nboard: {{chip: esp32s3}}\n\
-                 units:\n  - {{id: sps30, kind: component, role: driver, source: stub, bus: i2c}}\n\
-                 board_facts:\n  - {{bus: i2c, device: sps30, address: {written}}}\nwiring: []\n"
+                 resources:\n  - {{name: sps30, role: sensing.particulate, via: library, \
+                 bus: i2c, address: {written}}}\nunits: []\nwiring: []\n"
             );
             let spec = parse_composition(&text)
                 .unwrap_or_else(|e| panic!("`address: {written}` should parse: {e}"));
-            assert_eq!(
-                spec.board_facts[0].address, "0x69",
-                "written as `{written}`"
-            );
+            assert_eq!(spec.resources[0].address, "0x69", "written as `{written}`");
         }
     }
 
@@ -3965,29 +3967,25 @@ mod tests {
 
     /// **The `resources` layer**: the devices an application declares, and the rule that a `uses`
     /// reaches one of them. The two halves of one idea — the set a person reviews is the set the
-    /// application has — so every case here starts from the PM2.5 example with the block the design
-    /// phase writes added to it: the board's own parts first, then the two drivers this application adds.
+    /// application has — so every case here starts from the PM2.5 example with the board's own parts
+    /// added to the block it already carries: the two drivers this application adds, then the screen,
+    /// the panel and the gauge the board brings.
     mod resources {
         use super::*;
 
-        /// The PM2.5 meter plus a `resources` block, as a composition writes one. Both driver
-        /// resources share their component's id, which is the rule: one device, one word. Each declared
-        /// resource is then owned by the one actor that holds it — the board's parts by the actors that
-        /// state them, the two drivers by `sampler` — because that is what a `uses` *is*.
+        /// The PM2.5 meter with the board's own parts added to its `resources` block, as a composition
+        /// writes one. Both driver resources share their component's id, which is the rule: one device,
+        /// one word. Each declared resource is then owned by the one actor that holds it — the board's
+        /// parts by the actors that state them, the two drivers by `sampler` — because that is what a
+        /// `uses` *is*.
         fn declared() -> String {
             let with_resources = PM25_METER.replace(
-                r#""board_facts": ["#,
+                r#""resources": ["#,
                 r#""resources": [
                      { "name": "display", "role": "media.display", "via": "board" },
                      { "name": "touch_panel", "role": "media.touch", "via": "board",
                        "bus": "i2c_internal", "address": "0x38" },
-                     { "name": "battery", "role": "power.battery", "via": "board" },
-                     { "name": "sps30", "role": "sensing.particulate", "via": "library",
-                       "bus": "grove.a", "address": "0x69" },
-                     { "name": "sht20", "role": "sensing.temperature", "via": "library",
-                       "bus": "grove.a", "address": "0x40" }
-                   ],
-                   "board_facts": ["#,
+                     { "name": "battery", "role": "power.battery", "via": "board" },"#,
             );
             assert_ne!(
                 with_resources, PM25_METER,
@@ -4167,14 +4165,16 @@ mod tests {
         }
 
         #[test]
-        fn a_resources_address_has_to_agree_with_its_board_fact() {
-            // The one place these resources and the older board facts overlap: one device has one
-            // address, so stating it twice is fine and disagreeing is not.
+        fn a_driver_with_no_declared_resource_is_refused() {
+            // A driver's bus and address live in a resource of its own name. Dropping that resource
+            // leaves the driver reached by a `uses` but with nowhere its address is stated.
             let problems = rewritten(
-                r#""bus": "grove.a", "address": "0x69""#,
-                r#""bus": "grove.a", "address": "0x6a""#,
+                r#"        { "name": "sps30", "role": "sensing.particulate", "via": "library",
+          "bus": "i2c", "address": "0x69" },
+"#,
+                "",
             );
-            refused(&problems, "one device has one address");
+            refused(&problems, "is not declared as a resource");
         }
 
         #[test]
@@ -4226,7 +4226,6 @@ mod tests {
             { "name": "display", "role": "media.display", "via": "board", "bus": "display" },
             { "name": "sps30", "role": "sensing.particulate", "via": "library", "bus": "i2c", "address": "0x69" }
           ],
-          "board_facts": [ { "bus": "i2c", "device": "sps30", "address": "0x69" } ],
           "units": [
             { "id": "sps30", "kind": "component", "role": "driver", "source": "stub", "provides": "sensing.particulate", "bus": "i2c" },
             { "id": "sampler", "kind": "actor", "message": "Tick", "state": "reads the sensor", "uses": ["sps30"], "sends_to": ["view"] },
@@ -4260,6 +4259,7 @@ mod tests {
         assert_eq!(by_id("view").uses, vec!["display".to_string()]);
         // "sends to" is the source of truth, and the wiring is its rendering.
         assert_eq!(spec.wiring, vec!["sampler -> view".to_string()]);
-        assert_eq!(spec.board_facts[0].device, "sps30");
+        // The address lives in the resource the driver is declared by, not in a block of its own.
+        assert_eq!(spec.resource("sps30").expect("declared").address, "0x69");
     }
 }

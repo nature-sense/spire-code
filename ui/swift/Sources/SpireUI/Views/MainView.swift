@@ -116,6 +116,13 @@ struct MainView: View {
                        $0.kind == .project && ($0.path.isEmpty || $0.path == "/")
                    }) ?? project.subprojects.first(where: { $0.kind != .directory }) {
                     selectedSubproject = main
+                    // Mirror into the shared bridge state: the right-pane
+                    // action card reads `bridge.selectedSubproject`, and
+                    // without this the default selection is visible in the
+                    // left pane only — a single-root project (e.g. an
+                    // ESP-IDF application) would show no Build button until
+                    // the subproject was clicked explicitly.
+                    bridge.selectSubproject(main)
                 }
             }
             .onChange(of: selectedBuildTarget) { _, newValue in
@@ -760,6 +767,7 @@ struct ActionPanelView: View {
         case "build_clean": return "Clean"
         case "build_test": return "Test"
         case "build_build": return "Build"
+        case "build_flash": return "Flash"
         default: return "Build"
         }
     }
@@ -1382,12 +1390,38 @@ struct ActionPanelView: View {
     }
 
     /// True when the selected subproject is built by a toolchain that HAS a real
-    /// automatic warning/error fixer. Meson/C++ does not (no clang-tidy), so
-    /// "Fix Warnings" is not offered there — the module refuses with an explicit
-    /// message instead of silently reformatting.
+    /// automatic warning/error fixer. Meson/C++ does not (no clang-tidy), and neither
+    /// does ESP-IDF — its module declares `supports_fix: false`, so `build_fix` would
+    /// be refused by the manager. On those the card offers `build_build` instead,
+    /// which *is* the toolchain's own invocation (`idf.py build`).
+    ///
+    /// ESP-IDF is asked by **structure**, not by the build-system label: its analysis
+    /// belongs to the cmake module (an IDF project *is* a CMake project), so
+    /// `buildSystem` reads `"CMake"` and a label check would never see it.
     private var selectionHasAutoFixer: Bool {
+        let structure = selectedSubproject?.structure ?? ""
+        if structure == "idf_application" || structure == "idf_library" {
+            return false
+        }
         let bs = (selectedSubproject?.buildSystem ?? "").lowercased()
         return !bs.contains("meson")
+    }
+
+    /// True when the selected subproject produces firmware that can be put on a
+    /// connected board, so the card offers **Flash** beside Build.
+    ///
+    /// Asked by **structure**, for the same reason [`selectionHasAutoFixer`] is:
+    /// an ESP-IDF application is analysed by the cmake module (it *is* a CMake
+    /// project), so `buildSystem` reads `"CMake"` and a label check would never
+    /// see it. Only the application image is installable — a `idf_library` is a
+    /// component that ships inside one, so it has no board to flash.
+    ///
+    /// The backend is the arbiter of the rest: `build_flash` needs the platform
+    /// registry id, which this card already threads for a build (the analysis
+    /// records the chip in `platformTargets`), and the esp-idf module is the one
+    /// that declares `supports_flash`.
+    private var selectionSupportsFlash: Bool {
+        selectedSubproject?.structure == "idf_application"
     }
 
     /// True when the selection is Meson/C++ — the toolchain with no reliable
@@ -1411,6 +1445,15 @@ struct ActionPanelView: View {
             // on the board (see the Device group below), not on the Mac.
             HStack(spacing: 8) {
                 primaryActionButton
+                // The other half of "build": the image it just produced goes onto
+                // the board. `build_flash` is the toolchain's own installer
+                // (`idf.py flash`), so it is a sibling action, not a menu — and it
+                // is shown only for a target that actually has a board to flash.
+                if selectionSupportsFlash {
+                    squareActionButton("Flash", systemImage: "square.and.arrow.down",
+                                       tool: "build_flash", blockedByHAL: true,
+                                       help: "Install the built firmware on the connected board (idf.py flash)")
+                }
                 // Free-text change: describe it, and it is applied and verified as one
                 // change (rolled back unless the project still builds).
                 squareActionButton("Modify…", systemImage: "pencil.and.outline",
@@ -1964,10 +2007,12 @@ struct ActionPanelView: View {
     /// `blockedByHAL` marks the actions that only make sense once the platform's
     /// HAL is implemented. They are disabled with a reason rather than hidden, so
     /// the card still shows what it will be able to do. `prominent` marks the
-    /// card's principal action, which is drawn larger and accented.
+    /// card's principal action, which is drawn larger and accented. `help` is the
+    /// tooltip for actions whose purpose is not obvious from the caption alone.
     private func squareActionButton(_ title: String, systemImage: String, tool: String,
                                     blockedByHAL: Bool = false,
                                     prominent: Bool = false,
+                                    help: String? = nil,
                                     action: (() -> Void)? = nil) -> some View {
         let enabled = !(blockedByHAL && halIncomplete)
         return Button {
@@ -2001,7 +2046,7 @@ struct ActionPanelView: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled || runningAction != nil)
-        .help(blockedByHAL && halIncomplete ? halIncompleteNotice : title)
+        .help(blockedByHAL && halIncomplete ? halIncompleteNotice : (help ?? title))
     }
 
     private var planButton: some View {
@@ -2050,7 +2095,15 @@ struct ActionPanelView: View {
         // derive it from the selected BUILD TARGET (each target knows its own
         // platform, e.g. ai-trap-rpi5 → rpi5) so the build selects the right
         // Meson dir (`build-rpi5`) and provisions its cross file; finally fall
-        // back to the first platform target when the subproject is multi-target.
+        // back to the platform targets the analysis recorded.
+        //
+        // A **single** platform target is normally the only one there is, so it
+        // is not an argument a build needs — except an ESP-IDF application's one
+        // target is a **chip**: `esp-idf` is a platform module, not a build
+        // system, and passing `nil` is what sent a dashboard build of an earlier
+        // session's project to `cmake` instead of `idf.py`. The analysis records
+        // the chip in `platformTargets` (from the tree's `sdkconfig`), so it
+        // arrives here the same way a Meson target's `rpi5` does.
         let platform: String? = {
             if let domain = selectedDomainName, selectedDomainKind == "platform" {
                 return domain
@@ -2059,6 +2112,9 @@ struct ActionPanelView: View {
                 return fromTarget
             }
             let targets = sub.platformTargets
+            if sub.structure == "idf_application" {
+                return targets.first
+            }
             return targets.count > 1 ? targets.first : nil
         }()
         Task {

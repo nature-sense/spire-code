@@ -15,13 +15,19 @@
 //! changes often. This drives the **same** `library_scaffold` the server runs and writes `out.files`
 //! the way `materialize_scaffold_files` does, so the bytes are the scaffold's own, never a copy.
 //!
-//! Two things it does deliberately that a plain "write everything" would not:
+//! Three things it does deliberately that a plain "write everything" would not:
 //!
 //!   * a file whose content already matches is **left alone**, so its mtime — which is what cmake
 //!     and `idf.py build` use to decide what to rebuild — does not move for a no-op;
 //!   * nothing is ever **deleted**. A component added after the original scaffold (a driver, an
 //!     algorithm) is not in `out.files` and is left exactly as it is; the scaffold's structural
 //!     files are overwritten and the library's own work is not touched.
+//!   * a file the scaffold marks **author-owned** (`ScaffoldFile::author_owned` — the `SPIRE.md`
+//!     architecture and the `README.md` orientation) is written only when it is **absent**. The
+//!     template's copy of `SPIRE.md` is a blank questionnaire, so "updating" a library that has
+//!     answered it is not a sync but an erase — of the one file the fill prompt quotes as the
+//!     library's architecture. `AUTHOR_OWNED` in `idf_projects` says which files those are, so the
+//!     list is the scaffold's rather than a second copy that could drift from it.
 //!
 //! `--dry-run` prints the same delta and writes nothing.
 
@@ -35,12 +41,21 @@ fn main() {
     let out = library_scaffold(&name, &[])
         .unwrap_or_else(|e| panic!("the library scaffold refused '{name}': {e}"));
 
-    let (mut added, mut updated, mut current) = (0usize, 0usize, 0usize);
+    let (mut added, mut updated, mut current, mut kept) = (0usize, 0usize, 0usize, 0usize);
     for file in &out.files {
         let path = dest.join(&file.path);
         let on_disk = std::fs::read(&path).ok();
         if on_disk.as_deref() == Some(file.content.as_bytes()) {
             current += 1;
+            continue;
+        }
+        // The author's prose, once written, is theirs. `SPIRE.md` is the library's architecture —
+        // and the scaffold's copy of it is the blank template, so "updating" a library that has
+        // answered it would replace its architecture with the question. Present = leave it exactly
+        // as it is; absent = this is a fresh tree and the file is the scaffold's to create.
+        if file.author_owned && on_disk.is_some() {
+            kept += 1;
+            println!("kept {} (author-owned, never overwritten)", file.path);
             continue;
         }
         let (verb, past) = if on_disk.is_some() {
@@ -69,7 +84,8 @@ fn main() {
     }
 
     println!(
-        "---\n{name} -> {}: {added} added, {updated} updated, {current} already current{}",
+        "---\n{name} -> {}: {added} added, {updated} updated, {kept} kept (author-owned), \
+         {current} already current{}",
         dest.display(),
         if dry_run {
             " (dry run: nothing written)"

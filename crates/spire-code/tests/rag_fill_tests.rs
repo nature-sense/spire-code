@@ -248,9 +248,11 @@ async fn the_bundled_corpora_ingest_into_the_knowledge_store() {
 
 /// The `device-facts` corpus' premise, on its own: a **part number** answers with that part.
 ///
-/// That corpus is asked by *key* — one document per part, named for it — and the documents that ship
+/// That corpus is asked by *key* — one document per part or board, named for it — and the documents that ship
 /// are deliberately close (`sht20.md` and `sht30.md`: one family, both measuring without clock
 /// stretching, the same CRC polynomial, and a different address, command set, framing and CRC seed).
+/// `ft6336.md` and `gt911.md` are the second pair, and close in *purpose* rather than in text: two
+/// touch controllers on the same kind of panel, whose register maps share nothing.
 /// So this is the property the corpus exists for, and the one a similarity search can fail: asking
 /// for one part must return *that* part's document and not its neighbour's.
 ///
@@ -268,6 +270,11 @@ async fn the_bundled_corpora_ingest_into_the_knowledge_store() {
 /// it is why the seam labels every chunk with its source path (`#### …/sht20.md`) instead of letting
 /// the model infer which of two near-identical protocols is this part's. The scores are printed on
 /// every run so the margin is visible rather than inferred from a pass.
+///
+/// The later pairs measure the same thing at two different distances: `ft6336` / `gt911` are close
+/// in *purpose* rather than in text (0.096 against 0.079), and `cores3` is not a near miss at all yet
+/// competes with `ft6336.md` because both describe the board's display path (0.134 against 0.112).
+/// Re-measure all of them after editing either document in a pair.
 #[tokio::test]
 async fn a_device_facts_query_answers_with_that_part_and_not_its_neighbour() {
     let Some(embedder) = real_embedder() else {
@@ -335,6 +342,13 @@ async fn a_device_facts_query_answers_with_that_part_and_not_its_neighbour() {
     for (part, neighbour, fact) in [
         ("sht20", "sht30.md", "0xF3"),
         ("sht30", "sht20.md", "0x2400"),
+        // The touch pair: the FT6336's firmware-id register is not the GT911's buffer-status
+        // register, and a driver written from the wrong one does not talk to the part at all.
+        ("ft6336", "gt911.md", "0xA6"),
+        ("gt911", "ft6336.md", "0x814E"),
+        // A board is keyed by its own name and has to answer with its wiring, not with the protocol
+        // of the part that sits on it — `GPIO35` is the DC/MISO overlap, which only the board knows.
+        ("cores3", "ft6336.md", "GPIO35"),
     ] {
         let (t, r) = tokio::sync::oneshot::channel();
         rag_tx

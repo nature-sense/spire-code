@@ -514,9 +514,11 @@ func designReplyDecodes() throws {
       "framework": "actors",
       "justification": "~1 Hz reading, touch-driven recalibration, state held across messages.",
       "board": { "chip": "esp32s3", "bsp": "waveshare/esp32_s3" },
-      "board_facts": [
-        { "bus": "i2c", "device": "sps30", "address": "0x69" },
-        { "bus": "i2c", "device": "sht20", "address": "0x40" }
+      "resources": [
+        { "name": "sps30", "roles": ["sensing.particulate"], "via": "library",
+          "bus": "i2c", "address": "0x69" },
+        { "name": "sht20", "roles": ["sensing.temperature"], "via": "library",
+          "bus": "i2c", "address": "0x40" }
       ],
       "units": [
         { "id": "sps30", "kind": "component", "role": "driver", "source": "stub",
@@ -572,22 +574,28 @@ func designReplyDecodes() throws {
     #expect(stage.summary == "stage: pulls frames, pushes tensors")
 }
 
-/// A **message-set** decodes, and is read for its kinds rather than its id.
+/// A **message declaration** decodes in every shape the format allows, and is read for its shape.
 ///
-/// An actor's `message` names a set by id — `actor on supervision` — which says nothing until the kinds
-/// arrive beside it, and that is the whole reason the review shows the set. Pinned because the id alone
-/// decodes either way: a `messages` that quietly stopped decoding would review an actor whose inbox is a
-/// word, and a set with no kinds is a `std::variant` with no alternatives.
-@Test("A message-set decodes into the kinds a reviewer reads")
-func messageSetDecodes() throws {
+/// An actor's `message` names one by id — `actor on supervision` — which says nothing until the
+/// declaration arrives beside it, and that is the whole reason the review shows it. Rust's `MessageDecl`
+/// leaves out the half a declaration does not use, so a set carries `kinds`, a type carries `fields`,
+/// and a stub carries neither. Pinned because a required `kinds` decodes a set-shaped design and refuses
+/// a type-shaped one — which is the shape the door could not open — and a set with no kinds is a
+/// `std::variant` with no alternatives.
+@Test("A message decodes in all three shapes a reviewer reads")
+func messageDeclarationsDecode() throws {
     let json = """
     {
       "framework": "actors",
       "board": { "chip": "esp32s3", "bsp": "waveshare/esp32_s3" },
       "messages": [
+        { "id": "Reading", "fields": [ { "name": "counter", "type": "unsigned",
+                                         "description": "the count so far." } ],
+          "description": "a value the model counts." },
         { "id": "supervision", "kinds": ["Reading", "Command", "Heartbeat"],
           "description": "everything the supervisor reacts to" },
-        { "id": "telemetry", "kinds": ["Sample", "Stats"] }
+        { "id": "telemetry", "kinds": ["Sample", "Stats"] },
+        { "id": "Tick", "description": "the model's own message — advance the counter." }
       ],
       "units": [
         { "id": "sps30", "kind": "component", "role": "driver", "source": "stub",
@@ -601,19 +609,29 @@ func messageSetDecodes() throws {
 
     let design: ApplicationDesign = try MessageSerializer.decode(Data(json.utf8))
 
-    #expect(design.messageSets.map(\.id) == ["supervision", "telemetry"])
-    #expect(design.messageSets[0].kinds == ["Reading", "Command", "Heartbeat"])
-    #expect(design.messageSets[0].description == "everything the supervisor reacts to")
-    #expect(design.messageSets[1].description == nil)
-    #expect(design.messageSets[0].summary
+    #expect(design.declaredMessages.map(\.id) == ["Reading", "supervision", "telemetry", "Tick"])
+    // A **type** is read as its members — the shape an actor receives whole.
+    #expect(design.declaredMessages[0].kinds == nil)
+    #expect(design.declaredMessages[0].fields?.map(\.name) == ["counter"])
+    #expect(design.declaredMessages[0].fields?.first?.type == "unsigned")
+    #expect(design.declaredMessages[0].summary == "counter: unsigned")
+    // A **set** is read as its kinds, not its id.
+    #expect(design.declaredMessages[1].kinds == ["Reading", "Command", "Heartbeat"])
+    #expect(design.declaredMessages[1].description == "everything the supervisor reacts to")
+    #expect(design.declaredMessages[2].description == nil)
+    #expect(design.declaredMessages[1].summary
             == "Reading, Command, Heartbeat — one actor receives any one of them")
+    // A **stub** states no shape yet: the fill writes it, so the review shows only the id.
+    #expect(design.declaredMessages[3].kinds == nil)
+    #expect(design.declaredMessages[3].fields == nil)
+    #expect(design.declaredMessages[3].summary.isEmpty)
 
     // The actor's own line still names the set it receives: the set is read *beside* the actor, so the
     // kinds are not folded into a summary that would then read as one message.
     #expect(design.composition.map(\.summary)
             == ["actor on supervision, holding the last reading, uses sps30"])
 
-    // A design with no set at all states none: `messages` is absent, not an empty list.
+    // A design with no message at all states none: `messages` is absent, not an empty list.
     let plain: ApplicationDesign = try MessageSerializer.decode(try JSONSerialization.data(
         withJSONObject: [
             "framework": "actors",
@@ -621,7 +639,7 @@ func messageSetDecodes() throws {
             "units": [],
         ]
     ))
-    #expect(plain.messageSets.isEmpty)
+    #expect(plain.declaredMessages.isEmpty)
 }
 
 
@@ -642,7 +660,8 @@ func readBackDesignDecodes() throws {
       "spec": {
         "framework": "actors",
         "board": { "chip": "esp32s3", "bsp": "waveshare/esp32_s3" },
-        "board_facts": [ { "bus": "i2c", "device": "sps30", "address": "0x69" } ],
+        "resources": [ { "name": "sps30", "roles": ["sensing.particulate"], "via": "library",
+                         "bus": "i2c", "address": "0x69" } ],
         "units": [
           { "id": "sps30", "kind": "component", "role": "driver", "source": "stub",
             "provides": "PM1/2.5/4/10 readings", "bus": "i2c" },
@@ -815,14 +834,15 @@ func applicationDefaultsToTheSharedLibrary() {
     #expect(CreateProjectSheet.defaultLibrary(for: "native") == nil)
 }
 
-/// The primary button's rule — and the half it used to be missing: the **form** needs somewhere to put
-/// the project, not only a composition to open.
+/// The primary button's rule — an application opens **first**, and creates once it has somewhere to
+/// put the project.
 ///
-/// It was the pairing that failed. A composition opened with no location chosen, and the *review*
-/// screen — which has no location field — then offered a Create button that could never enable. So the
-/// rule is pinned as a whole: form ⇒ root; review ⇒ root; and neither while a creation is in flight.
-@Test("The form cannot be opened without a place to put the project")
-func theFormCannotBeDesignedWithoutARoot() {
+/// The rule used to require a root before the form's button would open, because the review screen had
+/// no location field and its Create could never enable. The name and the location now live *on* the
+/// review screen, so the form's button is simply the open action — always available — and the root
+/// gates Create, which is the only thing it has ever really gated.
+@Test("An application opens its design before it is given a root, and creates once it has one")
+func anApplicationOpensItsDesignBeforeItHasARoot() {
     func enabled(
         _ stage: CreateProjectSheet.Stage,
         application: Bool = true,
@@ -834,15 +854,16 @@ func theFormCannotBeDesignedWithoutARoot() {
         )
     }
 
+    // Step one: the composition. Nothing is required of the form but the file itself.
     #expect(enabled(.form))
-    // The bug: a composition to open, but nowhere to put the result.
-    #expect(!enabled(.form, root: false),
-            "a composition opened with no location reaches a review screen whose Create cannot enable")
+    #expect(enabled(.form, root: false),
+            "opening the composition is the first step, not something a root unlocks")
 
-    // At review the root is all that is left, and a project is never created twice.
+    // The review screen carries the name and the location, and Create follows them.
     #expect(enabled(.review))
     #expect(!enabled(.review, root: false))
     #expect(!enabled(.review, creating: true))
+    #expect(!enabled(.form, creating: true))
 
     // A non-application has no design stage: the button simply follows the root.
     #expect(enabled(.form, application: false))
@@ -1348,11 +1369,11 @@ func boardProfileDecodesDevices() throws {
     let profile = try JSONDecoder().decode(BoardProfile.self, from: Data(profileFixture.utf8))
 
     #expect(profile.board == "m5stack-core-s3")
-    #expect(profile.devices.count == 12, "the board's whole `devices:` block comes back")
+    #expect(profile.devices.count == 13, "the board's whole `devices:` block comes back")
     #expect(
         profile.devices.map(\.name) == [
             "audio_in", "audio_out", "camera", "display", "expander", "imu",
-            "magnetometer", "pmu", "proximity", "rtc", "sd", "touch",
+            "magnetometer", "nvram", "pmu", "proximity", "rtc", "sd", "touch",
         ],
         "the core sends them in name order, and the flow shows them in that order")
 
@@ -1428,7 +1449,7 @@ func vocabularyDecodesCategories() throws {
         { "capabilities": ["power.battery", "power.pmu", "power.poe"], "category": "power" },
         { "capabilities": ["radio.bluetooth", "radio.ieee802154.matter", "radio.ieee802154.thread", "radio.ieee802154.zigbee", "radio.wifi"], "category": "radio" },
         { "capabilities": ["sensing.imu", "sensing.magnetometer", "sensing.particulate", "sensing.proximity", "sensing.temperature"], "category": "sensing" },
-        { "capabilities": ["storage.emmc", "storage.nvme", "storage.sd"], "category": "storage" },
+        { "capabilities": ["storage.emmc", "storage.nvme", "storage.nvram", "storage.sd"], "category": "storage" },
         { "capabilities": ["timekeeping.rtc"], "category": "timekeeping" }
     ] }
     """
@@ -1442,7 +1463,9 @@ func vocabularyDecodesCategories() throws {
     // The paths a board actually declares a part for are all in the catalogue — the picker and the
     // writer's validator are one vocabulary, so anything offered can be written.
     let offered = Set(reply.categories.flatMap(\.capabilities))
-    for role in ["media.display", "timekeeping.rtc", "io.expander", "sensing.particulate"] {
+    for role in [
+        "media.display", "timekeeping.rtc", "io.expander", "sensing.particulate", "storage.nvram",
+    ] {
         #expect(offered.contains(role), "\(role) is a capability the flow may offer")
     }
 
@@ -1796,10 +1819,11 @@ private func platformFixture(id: String, kind: String?, embedded: Bool) -> Strin
 /// which is the board this suite exercises. Every key, every value and every ordering below is the
 /// released core's, so the fixture cannot drift into a shape the core does not send.
 ///
-/// The `devices` block is verbatim and complete (all twelve parts, in the core's own name order) and
+/// The `devices` block is verbatim and complete (all thirteen parts, in the core's own name order) and
 /// `realizes` is verbatim (all seven, including the `via`/`provides` nulls); `pins` is abridged to
 /// the three functions the assertions name — the core's reply carries all nine, and the shape is the
-/// reply's.
+/// reply's. `nvram` is the one device whose `properties` carry only a `part`: NVS is reached through
+/// the ESP-IDF runtime, not a bus, so it has neither a `bus` nor an `address` to send.
 private let profileFixture = """
 {
   "board": "m5stack-core-s3",
@@ -1826,6 +1850,7 @@ private let profileFixture = """
     { "name": "expander", "properties": { "address": "0x58", "bus": "i2c_internal", "part": "AW9523B" }, "role": "io.expander" },
     { "name": "imu", "properties": { "address": "0x69", "bus": "i2c_internal", "part": "BMI270" }, "role": "sensing.imu" },
     { "name": "magnetometer", "properties": { "address": "0x10", "bus": "i2c_internal", "part": "BMM150" }, "role": "sensing.magnetometer" },
+    { "name": "nvram", "properties": { "part": "NVS" }, "role": "storage.nvram" },
     { "name": "pmu", "properties": { "address": "0x34", "bus": "i2c_internal", "part": "AXP2101" }, "role": "power.pmu" },
     { "name": "proximity", "properties": { "address": "0x23", "bus": "i2c_internal", "part": "LTR553" }, "role": "sensing.proximity" },
     { "name": "rtc", "properties": { "address": "0x51", "bus": "i2c_internal", "part": "BM8563" }, "role": "timekeeping.rtc" },
@@ -2093,13 +2118,12 @@ func actorAssignmentAssemblesASpec() throws {
     #expect(resources.first { $0["name"] as? String == "sps30" }?["via"] as? String == "library")
     #expect(resources.first { $0["name"] as? String == "display" }?["via"] as? String == "board")
 
-    // A board fact carries the address the *product* knows, and only a driver this project writes
-    // has one.
-    let facts = try #require(json["board_facts"] as? [[String: Any]])
-    #expect(facts.count == 1)
-    #expect(facts[0]["bus"] as? String == "i2c")
-    #expect(facts[0]["device"] as? String == "sps30")
-    #expect(facts[0]["address"] as? String == "0x69")
+    // The address the *product* knows travels on the resource that declares the driver — a bus and an
+    // address belong to the product, never to a component, and the `resources` layer is the one place
+    // they are stated.
+    let sps30 = try #require(resources.first { $0["name"] as? String == "sps30" })
+    #expect(sps30["bus"] as? String == "i2c")
+    #expect(sps30["address"] as? String == "0x69")
 
     // The review reader opens it: one reader for a spec, so what is reviewed is what validates.
     let design = try #require(state.design)
@@ -2110,7 +2134,7 @@ func actorAssignmentAssemblesASpec() throws {
     #expect(design.componentsToWrite.map(\.id) == ["sps30"])
     #expect(design.componentsFromRegistry.isEmpty)
     #expect(design.edges == ["sampler -> view"])
-    #expect(design.facts.map(\.device) == ["sps30"])
+    #expect(design.facts.map(\.name) == ["sps30"])
 
     // Re-syncing with the same resources keeps the actors already written — going back to add a
     // device must not throw the composition away.
@@ -2194,6 +2218,47 @@ func actorAssignmentOmitsAbsentProse() throws {
 
     let design = try #require(state.design)
     #expect(design.description == nil)
+}
+
+/// The **Write box starts from the design's own words**: a unit's `description` and `state` are what
+/// the composition already says about it, so the sheet opens on a sentence to edit rather than an
+/// empty box. Each half is optional and an absent one is not written as a dangling dash; a unit that
+/// states neither still opens an empty box, which is what "nothing is invented" means.
+@Test("A unit's Write box starts from the description and state the design states")
+func unitPrefillJoinsTheDesignsWords() throws {
+    let json = """
+    {
+      "framework": "actors",
+      "board": { "chip": "esp32s3", "bsp": "waveshare/esp32_s3" },
+      "units": [
+        { "id": "model", "kind": "actor", "message": "Reading",
+          "description": "The model: show the number as it stands.",
+          "state": "the count, and the cadence it posts itself" },
+        { "id": "air-quality", "kind": "actor", "message": "Reading",
+          "description": "Judge the window, and say so." },
+        { "id": "view", "kind": "actor", "message": "Reading", "state": "the number on screen" },
+        { "id": "quiet", "kind": "actor", "message": "Reading" }
+      ],
+      "wiring": []
+    }
+    """
+
+    let design: ApplicationDesign = try MessageSerializer.decode(Data(json.utf8))
+    let model = try #require(design.composition.first { $0.id == "model" })
+    #expect(model.prefillText
+            == "The model: show the number as it stands. — the count, and the cadence it posts itself")
+    let airQuality = try #require(design.composition.first { $0.id == "air-quality" })
+    #expect(airQuality.prefillText == "Judge the window, and say so.",
+            "a unit with no state is its description, not a dangling dash")
+    let view = try #require(design.composition.first { $0.id == "view" })
+    #expect(view.prefillText == "the number on screen")
+    let quiet = try #require(design.composition.first { $0.id == "quiet" })
+    #expect(quiet.prefillText == nil, "a unit that states neither keeps the empty box")
+
+    // The sheet is handed the component's directory name; the design names the unit with a dash.
+    #expect(airQuality.matches(componentName: "air_quality"))
+    #expect(!airQuality.matches(componentName: "airquality"))
+    #expect(model.matches(componentName: "model"))
 }
 
 /// The **assembled spec** for a multi-role device: the resource carries every role and the driver the

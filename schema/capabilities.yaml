@@ -100,6 +100,17 @@ categories:
     sd:          { interface: "enum[spi, sdio]" }
     emmc:        {}
     nvme:        { lanes: int }
+    # The chip's own **flash-backed key/value store** — the "NVRAM" a small board actually has, where
+    # settings and counters survive a power cycle. An empty shape on purpose: there is no `interface`
+    # and no address, because it is not a part on a wire but a region of the SoC's flash, reached
+    # through the ESP-IDF runtime (`nvs_flash_init`) rather than a bus handle. Its own name beside
+    # `nvme` because the two are different media: this is a key/value store on the chip's flash, that
+    # is a block device on a PCIe lane. A composition already names this medium in its `storage:`
+    # facet (`storage.medium: nvs`) and a board already declares an encrypted one
+    # (`security.requires: encrypted_nvs`); this is the board **capability** those resolve against.
+    # Spelled `nvram` here, not `nvs`, because the *role* is the board's NVRAM as a whole while the
+    # `storage:` facet's `nvs` medium names the ESP-IDF partition that implements it.
+    nvram:       {}
 
   power:
     battery:     { charger: bool }

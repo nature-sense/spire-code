@@ -31,8 +31,8 @@ use spire_code::build::CargoBuildModule;
 use spire_code::subsystems::build::build_manager::{BuildManagerActor, BuildManagerMessage};
 use spire_core::actors::tool_providers::ToolRouterActor;
 use spire_core::actors::{
-    ActorSystem, ChatActor, LlmActor, LlmConfig, McpClientActor, MemoryGraphActor, ProgressActor,
-    SystemPromptActor, ToolOrchestrator, ToolsActor,
+    ActorSystem, ChatActor, LlmActor, LlmConfig, LlmRoleConfigs, McpClientActor, MemoryGraphActor,
+    ProgressActor, SystemPromptActor, ToolOrchestrator, ToolsActor,
 };
 use spire_core::embedder::candle_embedder::CandleEmbedder;
 use spire_core::models::embedding::Embedder;
@@ -225,11 +225,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         system.spawn(McpClientActor::with_progress(progress_tx.clone()));
 
     // Spawn the LLM actor
-    let (llm_tx, _llm_handle) = system.spawn(LlmActor::new(LlmConfig {
-        planning_model: LlmConfig::default().planning_model,
-        coding_model: LlmConfig::default().coding_model,
-        ..LlmConfig::default()
-    }));
+    let (llm_tx, _llm_handle) = system.spawn(LlmActor::new(LlmRoleConfigs::all_from(
+        LlmConfig::default(),
+    )));
 
     // Spawn the system actor
     let (system_tx, _system_handle) = system.spawn(SystemActor::new());

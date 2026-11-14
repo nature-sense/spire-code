@@ -53,7 +53,9 @@ board:
 #   published — driven by a managed dependency the manifest resolves from the registry.
 #
 # `bus`/`address` are written when the part has them: the wiring function its literal in `main/` is
-# written from, and the address a board fact may state as well — one device has one address.
+# written from, and the address the driver is given — one device, one address, stated once. Addresses
+# are quoted as a house rule: this reader keeps a scalar's text in a string field either way, but a
+# quoted address means the same thing in every YAML parser and reads as text, not as a number.
 resources:
   - name: display
     roles: [media.display]
@@ -70,7 +72,7 @@ resources:
     via: board
 
   # A driver-backed device shares its name with its driver on purpose — one device, one word: `sps30` and
-  # `sht20` are the two components below, and the addresses here are the same literals as the board facts.
+  # `sht20` are the two components below, and this address is the one the driver is given in `main/`.
   - name: sps30
     roles: [sensing.particulate]
     via: library
@@ -83,28 +85,37 @@ resources:
     bus: i2c
     address: "0x40"
 
-# Board facts are the *application's*: a bus and an address belong to the product, never to a component.
-# Addresses are quoted as a house rule: this reader keeps a scalar's text in a string field either way,
-# but a quoted address means the same thing in every YAML parser and reads as text, not as a number.
-board_facts:
-  - bus: i2c
-    device: sps30
-    address: "0x69"
-  - bus: i2c
-    device: sht20
-    address: "0x40"
-
-# The **message-sets**: an actor that reacts to *several kinds* of thing names them once, and the kinds
-# are shared types rather than one actor's private enum. Each kind becomes a plain `struct` in
-# `components/messages/`, and the set becomes the `std::variant` over them — so the `view` below is still
-# one actor, one mailbox, one `on_message`, and it dispatches on which kind arrived. A set's id is the word
-# an actor's `message` speaks, and it needs **two or more** kinds: one kind is written `message: <kind>`
-# directly, which is the shorter way to say it. A kind may also be a bare message elsewhere — `Gesture` is
-# a kind here *and* `touch`'s own `message`, one thing crossing two edges — and that sharing is exactly
-# what a set is for.
+# The **messages**: the shapes the design states once, in one list (the way `units` holds components and
+# actors). A declaration is one of two things, never both:
+#   a **type** — an `id` and its `fields`: the members that cross one edge, written as the `struct` the
+#     scaffold generates, so every actor that sends or receives it compiles against the same shape;
+#   a **set** — an `id` and its `kinds`: the several kinds one mailbox carries, written as a
+#     `std::variant` over them, so an actor that reacts to several things is still one mailbox and one
+#     `on_message`, dispatching on which kind arrived.
+#
+# A type's `fields` are `{ name, type?, description? }`. The `name` becomes the struct member, the
+# `description` the `///` above it, and the `type` is carried **verbatim** into the stub — a hint about
+# the device, protocol or screen at the other end, never a checked type: only the declaration's `id` and
+# each field's `name` are validated. A field with no `type` is a name the design states and nothing more,
+# so the scaffold leaves the `TODO` rather than guessing the member.
+#
+# A declaration is **shared**: it is named by an actor's `message`, by a stage's port, or by one of a
+# set's `kinds` — the type belongs to the edge, not to either end. `Reading` below is declared as a type
+# *and* named as a kind of `screen_update` *and* as `air_quality`'s own message: one shape, spoken three
+# ways. `Gesture` is the same sharing without the declared shape — a kind here *and* `touch`'s `message`,
+# still a stub the fill writes.
 messages:
-  - id: screen_update
-    kinds: [Report, Gesture]
+  - id: Reading                    # a type — the shape of the reading air_quality posts to view
+    description: one SPS30 sample, as the driver reported it.
+    fields:
+      - name: pm_2_5
+        type: uint16
+        description: PM2.5 as a raw count, µg/m³
+      - name: pm_10
+        type: uint16
+
+  - id: screen_update              # a set — the several kinds one mailbox carries
+    kinds: [Reading, Gesture]
     description: what the view answers — a reading to paint, or a gesture to turn the page.
 
 units:

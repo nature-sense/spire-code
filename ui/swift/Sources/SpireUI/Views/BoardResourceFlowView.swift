@@ -1,7 +1,10 @@
 import SwiftUI
 
-/// The experimental **board-and-resources** flow — v1 of the new UI, reachable only behind the
-/// `experimentalFlow` flag so the existing wizard is untouched.
+/// The experimental **board-and-resources** flow — v1 of the new UI, description first.
+///
+/// No longer reachable from the welcome screen: `WelcomeView` now always offers the project-type list,
+/// whose application type opens the file-first `CreateProjectSheet`. Kept as the reference for the
+/// board/resource/actor model (and for its tests) until that model is folded into the file-first flow.
 ///
 /// Four steps, each the minimum that makes the next one honest:
 ///

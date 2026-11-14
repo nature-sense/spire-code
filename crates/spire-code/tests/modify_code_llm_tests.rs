@@ -18,6 +18,7 @@ use spire_code::actors::{
     ChatActor, CoordinatorActor, CoordinatorMessage, LlmActor, LlmConfig, McpClientActor,
     SystemActor, ToolsActor,
 };
+use spire_core::actors::LlmRoleConfigs;
 use spire_core::subsystems::graph::memory_graph::MemoryGraphMessage;
 use tokio::sync::mpsc;
 
@@ -42,13 +43,13 @@ async fn app(url: &str) -> mpsc::Sender<CoordinatorMessage> {
     let (chat_tx, _) = system.spawn(ChatActor::new());
     let (tools_tx, _) = system.spawn(ToolsActor::new(mock_sender()));
     let (mcp_tx, _) = system.spawn(McpClientActor::new());
-    let (llm_tx, _) = system.spawn(LlmActor::new(LlmConfig {
+    let (llm_tx, _) = system.spawn(LlmActor::new(LlmRoleConfigs::all_from(LlmConfig {
         api_url: url.to_string(),
         // The actor refuses a request with no key, but never checks it against anything:
         // our endpoint does not care what it is.
         api_key: "test-key".to_string(),
         ..LlmConfig::default()
-    }));
+    })));
     let (system_tx, _) = system.spawn(SystemActor::new());
 
     let (coord_tx, _handle) = system.spawn(CoordinatorActor::new(

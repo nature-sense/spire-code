@@ -12,14 +12,15 @@ use spire_actor::ActorSystem;
 use spire_code::actors::{
     self, build_default_registry, BuildManagerActor, BuildOrchestrator, BuildOrchestratorMessage,
     ChatActor, ChatMessage, CoordinatorActor, CoordinatorMessage, ErrorAnalyzer,
-    ErrorAnalyzerMessage, FfiSharedState, LlmActor, LlmConfig, McpClientActor, ProgressActor,
-    ProgressMessage, ProgressStatus, ProgressUpdate, ProjectBuildActor, SystemActor, SystemMessage,
-    ToolInfo, ToolOrchestratorMessage, ToolRouterActor, ToolsActor, ToolsMessage,
+    ErrorAnalyzerMessage, FfiSharedState, LlmActor, McpClientActor, ProgressActor, ProgressMessage,
+    ProgressStatus, ProgressUpdate, ProjectBuildActor, SystemActor, SystemMessage, ToolInfo,
+    ToolOrchestratorMessage, ToolRouterActor, ToolsActor, ToolsMessage,
 };
 use spire_code::build::{
     BuildModuleMessage, CmakeBuildModule, GoBuildModule, GradleBuildModule, MakeBuildModule,
     MavenBuildModule, ModuleCapability, NodeBuildModule, PythonBuildModule, RubyBuildModule,
 };
+use spire_core::actors::LlmRoleConfigs;
 use spire_core::models::embedding::{Embedder, Embedding};
 use spire_core::models::memory_graph::{
     AttrNode, BuildContext, BuildError, NodeUpdate, RelationshipInput, RelationshipType,
@@ -483,7 +484,7 @@ async fn test_coordinator_ping() {
     let (chat_tx, _) = system.spawn(ChatActor::new());
     let (tools_tx, _) = system.spawn(ToolsActor::new(mock_sender()));
     let (mcp_tx, _) = system.spawn(McpClientActor::new());
-    let (llm_tx, _) = system.spawn(LlmActor::new(LlmConfig::default()));
+    let (llm_tx, _) = system.spawn(LlmActor::new(LlmRoleConfigs::default()));
     let (system_tx, _) = system.spawn(SystemActor::new());
 
     let memory_graph_tx = mock_memory_graph();
@@ -532,7 +533,7 @@ async fn test_coordinator_repair_from_a_warning_only_build_answers_with_a_whole_
     let (chat_tx, _) = system.spawn(ChatActor::new());
     let (tools_tx, _) = system.spawn(ToolsActor::new(mock_sender()));
     let (mcp_tx, _) = system.spawn(McpClientActor::new());
-    let (llm_tx, _) = system.spawn(LlmActor::new(LlmConfig::default()));
+    let (llm_tx, _) = system.spawn(LlmActor::new(LlmRoleConfigs::default()));
     let (system_tx, _) = system.spawn(SystemActor::new());
 
     let (coord_tx, _handle) = system.spawn(CoordinatorActor::new(
@@ -595,7 +596,7 @@ async fn test_coordinator_chat_get_active_end_to_end() {
     let (chat_tx, _) = system.spawn(ChatActor::new());
     let (tools_tx, _) = system.spawn(ToolsActor::new(mock_sender()));
     let (mcp_tx, _) = system.spawn(McpClientActor::new());
-    let (llm_tx, _) = system.spawn(LlmActor::new(LlmConfig::default()));
+    let (llm_tx, _) = system.spawn(LlmActor::new(LlmRoleConfigs::default()));
     let (system_tx, _) = system.spawn(SystemActor::new());
 
     let memory_graph_tx = mock_memory_graph();
@@ -639,7 +640,7 @@ async fn test_coordinator_chat_append_and_get_history() {
     let (chat_tx, _) = system.spawn(ChatActor::new());
     let (tools_tx, _) = system.spawn(ToolsActor::new(mock_sender()));
     let (mcp_tx, _) = system.spawn(McpClientActor::new());
-    let (llm_tx, _) = system.spawn(LlmActor::new(LlmConfig::default()));
+    let (llm_tx, _) = system.spawn(LlmActor::new(LlmRoleConfigs::default()));
     let (system_tx, _) = system.spawn(SystemActor::new());
 
     let memory_graph_tx = mock_memory_graph();
@@ -747,7 +748,7 @@ async fn test_coordinator_tools_list() {
     let system = ActorSystem::new();
     let (chat_tx, _) = system.spawn(ChatActor::new());
     let (mcp_tx, _) = system.spawn(McpClientActor::new());
-    let (llm_tx, _) = system.spawn(LlmActor::new(LlmConfig::default()));
+    let (llm_tx, _) = system.spawn(LlmActor::new(LlmRoleConfigs::default()));
     let (system_tx, _) = system.spawn(SystemActor::new());
 
     let coord_tx =
@@ -779,7 +780,7 @@ async fn test_coordinator_system_status() {
     let system = ActorSystem::new();
     let (chat_tx, _) = system.spawn(ChatActor::new());
     let (mcp_tx, _) = system.spawn(McpClientActor::new());
-    let (llm_tx, _) = system.spawn(LlmActor::new(LlmConfig::default()));
+    let (llm_tx, _) = system.spawn(LlmActor::new(LlmRoleConfigs::default()));
     let (system_tx, _) = system.spawn(SystemActor::new());
 
     let coord_tx =
@@ -809,7 +810,7 @@ async fn test_coordinator_unknown_method() {
     let (chat_tx, _) = system.spawn(ChatActor::new());
     let (tools_tx, _) = system.spawn(ToolsActor::new(mock_sender()));
     let (mcp_tx, _) = system.spawn(McpClientActor::new());
-    let (llm_tx, _) = system.spawn(LlmActor::new(LlmConfig::default()));
+    let (llm_tx, _) = system.spawn(LlmActor::new(LlmRoleConfigs::default()));
     let (system_tx, _) = system.spawn(SystemActor::new());
 
     let memory_graph_tx = mock_memory_graph();
@@ -857,7 +858,7 @@ async fn test_coordinator_mcp_servers_empty() {
     let (chat_tx, _) = system.spawn(ChatActor::new());
     let (tools_tx, _) = system.spawn(ToolsActor::new(mock_sender()));
     let (mcp_tx, _) = system.spawn(McpClientActor::new());
-    let (llm_tx, _) = system.spawn(LlmActor::new(LlmConfig::default()));
+    let (llm_tx, _) = system.spawn(LlmActor::new(LlmRoleConfigs::default()));
     let (system_tx, _) = system.spawn(SystemActor::new());
 
     let memory_graph_tx = mock_memory_graph();
@@ -2831,7 +2832,7 @@ async fn spawn_coordinator_with_graph(
     let (chat_tx, _) = system.spawn(ChatActor::new());
     let (tools_tx, _) = system.spawn(ToolsActor::new(mock_sender()));
     let (mcp_tx, _) = system.spawn(McpClientActor::new());
-    let (llm_tx, _) = system.spawn(LlmActor::new(LlmConfig::default()));
+    let (llm_tx, _) = system.spawn(LlmActor::new(LlmRoleConfigs::default()));
     let (system_tx, _) = system.spawn(SystemActor::new());
     let project_query_tx = mock_sender();
     let intent_router_tx = mock_sender();
@@ -2944,7 +2945,7 @@ async fn test_get_build_target_serves_per_target_deps_only() {
     let (chat_tx, _) = system.spawn(ChatActor::new());
     let (tools_tx, _) = system.spawn(ToolsActor::new(mock_sender()));
     let (mcp_tx, _) = system.spawn(McpClientActor::new());
-    let (llm_tx, _) = system.spawn(LlmActor::new(LlmConfig::default()));
+    let (llm_tx, _) = system.spawn(LlmActor::new(LlmRoleConfigs::default()));
     let (system_tx, _) = system.spawn(SystemActor::new());
     let memory_graph_tx = mock_memory_graph();
     let project_query_tx = mock_sender();

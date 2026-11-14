@@ -1,4 +1,5 @@
-# Device wisdom corpus: **device facts** — the protocol of a part, keyed by part number.
+# Device wisdom corpus: **device facts** — the protocol of a part, and the wiring of a board, keyed
+# by the name the seam asks with.
 #
 # The gap this closes is not "somebody has already written this device" (that is `esp-idf-lib`) but
 # "what are the command words, the framing and the checksum for *this* part". Nothing else in the
@@ -13,9 +14,9 @@
 #     would put one driver's bit-twiddling beside another's as the near-miss the model has to
 #     rank. The header that is ingested gives the API shape and the family, never the bytes.
 #
-# So this corpus is **documents about parts**, not code: one file per part number, named for it
-# (`sht20.md`), and asked for by it. The seam below asks this corpus for the bytes and `esp-idf-lib`
-# for the shape, and labels which section is which.
+# So this corpus is **documents about parts and boards**, not code: one file per part number (or
+# board name), named for it (`sht20.md`, `cores3.md`), and asked for by it. The seam below asks this
+# corpus for the bytes and `esp-idf-lib` for the shape, and labels which section is which.
 #
 # Two documents, and deliberately close: `sht20.md` and `sht30.md` are the same family, both measuring
 # without clock stretching, with the same CRC polynomial — and they disagree about the address, the

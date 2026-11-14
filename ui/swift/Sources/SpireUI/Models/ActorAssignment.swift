@@ -395,24 +395,15 @@ struct ActorAssignmentState: Equatable {
         }
     }
 
-    /// The board facts the application's *own* drivers need: a bus and an address the product knows,
-    /// which a component never does. Only a driver this project writes has one, and only when it is
-    /// reached at an address — a `board` resource is reached through the BSP and carries none.
-    private var boardFactJSON: [[String: Any]] {
-        resources
-            .filter { $0.via != .board && !$0.address.trimmingCharacters(in: .whitespaces).isEmpty }
-            .map { ["bus": $0.bus, "device": $0.name, "address": $0.address] }
-    }
-
     /// The application spec the step has produced — an `actors` composition with the drivers its
     /// resources imply. Deterministic: the same state always writes the same spec, so the review a
-    /// person approves is the spec that validates.
+    /// person approves is the spec that validates. The bus and address a driver needs are on the
+    /// resource that declares it — the `resources` layer is the one place they are stated.
     var specJSON: [String: Any] {
         var spec: [String: Any] = [
             "framework": "actors",
             "board": boardJSON,
             "resources": resources.map(\.json),
-            "board_facts": boardFactJSON,
             "units": driverUnits + actorUnits,
             "wiring": wiring,
         ]

@@ -618,6 +618,43 @@ impl BuildManagerActor {
         })
     }
 
+    /// The options a build should actually use, with the chip read back from the tree when the
+    /// caller named no platform.
+    ///
+    /// The analysis already records the chip as a **platform target**
+    /// ([`CmakeBuildModule`](crate::build::cmake::CmakeBuildModule) via
+    /// [`declared_idf_target`](crate::build::idf_projects::declared_idf_target)), and the dashboard
+    /// threads it from there — so this is the **backstop**, for a request that reached `build_build`
+    /// without one (a tool call made outside the UI). Without it, routing by config file alone
+    /// sends such a request to the cmake module — `cmake --build` on an IDF tree, which is the
+    /// wrong invocation — while the tree itself says which chip it is for (`sdkconfig`'s
+    /// `CONFIG_IDF_TARGET`, or the composition's `board.chip`).
+    ///
+    /// Only an id the registry can resolve **and** a registered module answers for is adopted:
+    /// an `IDF_TARGET` no module serves must leave the route exactly as it was, rather than turn
+    /// a working cmake build into "No module registered for platform".
+    fn opts_with_declared_platform(&self, path: &Path, opts: &BuildOptions) -> BuildOptions {
+        let names_platform = opts
+            .platform
+            .as_deref()
+            .is_some_and(|p| !p.trim().is_empty());
+        if names_platform {
+            return opts.clone();
+        }
+        let Some(chip) = crate::build::idf_projects::declared_idf_target(path) else {
+            return opts.clone();
+        };
+        let answered =
+            platform_os_of(&chip).is_some_and(|os| self.platform_router.contains_key(&os));
+        if !answered {
+            return opts.clone();
+        }
+        BuildOptions {
+            platform: Some(chip),
+            ..opts.clone()
+        }
+    }
+
     /// The route a `flash` request takes, refused unless the module that would handle it
     /// declares `supports_flash`.
     ///
@@ -1360,15 +1397,17 @@ impl BuildManagerActor {
             .ok_or_else(|| "Stored analysis has no config file".to_string())?;
         // A platform-specific module wins over the config file's owner: the platform is what
         // the invocation actually depends on, and an ESP32 build is still a Cargo.toml project.
+        // A request that names none gets the chip the tree declares, when it declares one.
+        let opts = self.opts_with_declared_platform(path, opts);
         let module_tx = self.module_tx_for(&config, opts.platform.as_deref())?;
 
-        let build_spec = Self::resolve_build_spec(&metadata, opts);
+        let build_spec = Self::resolve_build_spec(&metadata, &opts);
         let (tx, rx) = oneshot::channel();
         module_tx
             .send(BuildModuleMessage::Build {
                 path: path.to_path_buf(),
                 metadata,
-                opts: opts.clone(),
+                opts,
                 build_spec,
                 reply_to: tx,
             })
@@ -1396,7 +1435,9 @@ impl BuildManagerActor {
         // The platform decides the module here too — `build_build` is the path a UI Build click
         // and a `build_build` tool call share, so leaving `platform` out of the lookup sent an
         // ESP32 build to the cargo module while the batch `build_project` above sent it to the
-        // platform module. Two paths, two answers, for the same request.
+        // platform module. Two paths, two answers, for the same request. A request that names no
+        // platform gets the chip the tree declares, which is what the dashboard's Build sends.
+        let opts = self.opts_with_declared_platform(path, opts);
         let module_tx = self.module_tx_for(&config, opts.platform.as_deref())?;
 
         let (tx, rx) = oneshot::channel();
@@ -1427,7 +1468,7 @@ impl BuildManagerActor {
                 }
             });
         }
-        let build_spec = Self::resolve_build_spec(&metadata, opts);
+        let build_spec = Self::resolve_build_spec(&metadata, &opts);
         module_tx
             .send(BuildModuleMessage::BuildStreaming {
                 path: path.to_path_buf(),
@@ -4979,6 +5020,78 @@ mod tests {
         assert_eq!(
             manager.route_for("Cargo.toml", Some("no-such-board")),
             BuildRoute::Config("Cargo.toml".to_string())
+        );
+    }
+
+    /// **A dashboard build of an ESP-IDF tree names no platform** — the wizard that threaded the
+    /// chip through a form is gone — so the chip is read back from the tree itself, and the
+    /// request reaches the module that can actually build it.
+    ///
+    /// This is the gap the creation flow hid: it passes the wizard's chip as `platform`, so the
+    /// same build works there and, without this, falls to the cmake module when clicked from the
+    /// dashboard. Nothing else may change: a caller that names a platform keeps it, and a chip no
+    /// registered module answers for leaves the options exactly as they were.
+    #[test]
+    fn a_builds_chip_is_read_back_from_the_tree_when_no_platform_is_named() {
+        let _guard = crate::PLATFORM_DIR_TEST_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let dir = tempfile::tempdir().expect("platform dir");
+        std::fs::write(
+            dir.path().join("esp32s3.yaml"),
+            "id: esp32s3\nname: ESP32-S3\nos: esp-idf\narchitecture:\n  \
+             cpu_family: xtensa\n  cpu: esp32s3\n  endian: little\n  \
+             target_triple: xtensa-esp32s3-elf\n",
+        )
+        .unwrap();
+        let _env = SpirePlatformDirGuard::set(dir.path());
+
+        let mut manager = BuildManagerActor::new(mpsc::channel(1).0);
+        manager.add_platform_module(
+            "esp-idf".to_string(),
+            esp_module_capability(),
+            mpsc::channel(1).0,
+        );
+
+        let tree = tempfile::tempdir().expect("project tree");
+        std::fs::write(
+            tree.path().join("sdkconfig"),
+            "CONFIG_IDF_TARGET=\"esp32s3\"\n",
+        )
+        .unwrap();
+
+        let derived = manager.opts_with_declared_platform(tree.path(), &BuildOptions::default());
+        assert_eq!(
+            derived.platform.as_deref(),
+            Some("esp32s3"),
+            "the chip the tree was configured for is the platform the build runs with"
+        );
+
+        // A caller that named one is not second-guessed.
+        let named = BuildOptions {
+            platform: Some("esp32s3".to_string()),
+            ..BuildOptions::default()
+        };
+        assert_eq!(
+            manager
+                .opts_with_declared_platform(tree.path(), &named)
+                .platform
+                .as_deref(),
+            Some("esp32s3")
+        );
+
+        // A chip no registered module answers for changes nothing — the route stays whatever it
+        // was, rather than becoming "No module registered for platform".
+        std::fs::write(
+            tree.path().join("sdkconfig"),
+            "CONFIG_IDF_TARGET=\"esp32c6\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            manager
+                .opts_with_declared_platform(tree.path(), &BuildOptions::default())
+                .platform,
+            None
         );
     }
 

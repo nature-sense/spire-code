@@ -55,7 +55,7 @@
 use spire_actor::ActorSystem;
 use spire_code::actors::{LlmActor, LlmMessage};
 use spire_code::build::application_spec::{self, BRIEF_FORK_CEILING, BRIEF_POINTS};
-use spire_core::subsystems::llm::llm::LlmModelRole;
+use spire_core::subsystems::llm::llm::{LlmModelRole, LlmRoleConfigs};
 use std::hash::{Hash, Hasher};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -179,14 +179,14 @@ async fn the_same_description_is_read_the_same_way_every_time() {
     eprintln!(
         "live model: {} at {}\ndescription: {} chars, read {runs} times, {} points, at most \
          {BRIEF_FORK_CEILING} fork(s)",
-        config.planning_model,
+        config.model,
         config.api_url,
         description.chars().count(),
         BRIEF_POINTS.len()
     );
 
     let system = ActorSystem::new();
-    let (llm_tx, _) = system.spawn(LlmActor::new(config));
+    let (llm_tx, _) = system.spawn(LlmActor::new(LlmRoleConfigs::all_from(config)));
 
     let mut points_read: Vec<Vec<String>> = Vec::new();
     let mut decided: Vec<Vec<String>> = Vec::new();

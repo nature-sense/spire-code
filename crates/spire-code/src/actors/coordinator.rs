@@ -3135,10 +3135,11 @@ impl CoordinatorActor {
                 let coding_max_tokens = params
                     .get("codingMaxTokens")
                     .and_then(|v| v.as_u64())
-                    .unwrap_or(
-                        spire_core::subsystems::llm::llm::LlmConfig::default().coding_max_tokens
-                            as u64,
-                    ) as u32;
+                    .unwrap_or(max_tokens as u64) as u32;
+                let planning_max_tokens = params
+                    .get("planningMaxTokens")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(max_tokens as u64) as u32;
                 let temperature = params
                     .get("temperature")
                     .and_then(|v| v.as_f64())
@@ -3147,23 +3148,48 @@ impl CoordinatorActor {
                     .get("strictMode")
                     .and_then(|v| v.as_bool())
                     .unwrap_or(false);
+                // Off unless the settings UI turns it on: a provider that rejects the field keeps
+                // receiving the body it always did (see `LlmConfig::disable_thinking`).
+                let disable_thinking = params
+                    .get("disableThinking")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(
+                        spire_core::subsystems::llm::llm::LlmConfig::default().disable_thinking,
+                    );
+                // Also off unless asked for: the penalties are the DeepSeek-era guard, and a local
+                // Qwen3 collapses with them (see `LlmConfig::disable_repetition_penalties`).
+                let disable_repetition_penalties = params
+                    .get("disableRepetitionPenalties")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(
+                        spire_core::subsystems::llm::llm::LlmConfig::default()
+                            .disable_repetition_penalties,
+                    );
+                let base = spire_core::subsystems::llm::llm::LlmConfig {
+                    api_key,
+                    model,
+                    api_url,
+                    max_tokens,
+                    temperature,
+                    strict_mode,
+                    disable_thinking,
+                    disable_repetition_penalties,
+                    ..Default::default()
+                };
+                let mut planning = base.clone();
+                planning.max_tokens = planning_max_tokens;
+                let mut coding = base.clone();
+                coding.max_tokens = coding_max_tokens;
+                let configs = spire_core::subsystems::llm::llm::LlmRoleConfigs {
+                    base,
+                    planning,
+                    coding,
+                };
                 let (tx, rx) = tokio::sync::oneshot::channel();
                 if self
                     .llm_tx
                     .send(LlmMessage::UpdateConfig {
-                        config: spire_core::subsystems::llm::llm::LlmConfig {
-                            api_key,
-                            model,
-                            api_url,
-                            max_tokens,
-                            coding_max_tokens,
-                            temperature,
-                            strict_mode,
-                            planning_model: spire_core::subsystems::llm::llm::LlmConfig::default()
-                                .planning_model,
-                            coding_model: spire_core::subsystems::llm::llm::LlmConfig::default()
-                                .coding_model,
-                        },
+                        configs,
                         reply_to: tx,
                     })
                     .await
@@ -3493,16 +3519,14 @@ impl CoordinatorActor {
                 if !key.starts_with("deepseek.") && !key.starts_with("tavily.") {
                     return serde_json::json!({"error": "Only deepseek.* and tavily.* keys supported"});
                 }
-                let new_config =
-                    match spire_core::config::set_global_llm_config_key(key, &value_str) {
-                        Ok(cfg) => cfg,
-                        Err(e) => return serde_json::json!({"error": e}),
-                    };
+                if let Err(e) = spire_core::config::set_global_llm_config_key(key, &value_str) {
+                    return serde_json::json!({"error": e});
+                }
                 let (tx_llm, rx_llm) = tokio::sync::oneshot::channel();
                 if self
                     .llm_tx
                     .send(crate::actors::LlmMessage::UpdateConfig {
-                        config: new_config,
+                        configs: spire_core::config::resolve_llm_configs(),
                         reply_to: tx_llm,
                     })
                     .await
@@ -6154,8 +6178,8 @@ impl CoordinatorActor {
         if text.trim().is_empty() {
             return serde_json::json!({
                 "error": "createProject/ParseComposition needs 'text': the contents of a \
-                          composition.spire — YAML of the form {framework, board, board_facts, \
-                          resources, messages, units, wiring}"
+                          composition.spire — YAML of the form {framework, board, resources, \
+                          messages, units, wiring}"
             });
         }
 

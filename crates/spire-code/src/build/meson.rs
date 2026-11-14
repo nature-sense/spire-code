@@ -1434,6 +1434,7 @@ int main() {
                     .to_string(),
                 structural: false,
                 fill_role: Some(spire_core::build_types::SourceRole::HalImplementation),
+                author_owned: false,
             });
         }
 

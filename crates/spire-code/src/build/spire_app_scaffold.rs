@@ -369,12 +369,14 @@ clean:
             content: sub(lib_rs),
             structural: false,
             fill_role: Some(SourceRole::App),
+            author_owned: false,
         },
         super::ScaffoldFile {
             path: format!("{crate_root}/src/main.rs"),
             content: sub(main_rs),
             structural: false,
             fill_role: Some(SourceRole::App),
+            author_owned: false,
         },
         super::ScaffoldFile {
             path: "ui/swift/Package.swift".to_string(),
@@ -387,12 +389,14 @@ clean:
             content: sub(app_swift),
             structural: false,
             fill_role: Some(SourceRole::App),
+            author_owned: false,
         },
         super::ScaffoldFile {
             path: "ui/swift/Sources/SpireUI/ContentView.swift".to_string(),
             content: sub(content_swift),
             structural: false,
             fill_role: Some(SourceRole::App),
+            author_owned: false,
         },
         super::ScaffoldFile {
             path: "ui/swift/Sources/SpireUI/Bridge/CoreBridge.swift".to_string(),
