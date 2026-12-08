@@ -5,6 +5,7 @@
 
 pub mod composition_graph;
 pub mod composition_persist;
+pub mod decision;
 pub mod spec;
 pub mod spec_codegen;
 pub mod spec_design;

@@ -342,9 +342,9 @@ pub async fn store_design_record(
     }
     info!(
         "[CompositionPersist] stored design record for '{project_name}': v{} from {} ({})",
-        record.version,
-        record.source.as_str(),
-        record.fingerprint
+        record.decision.version,
+        record.decision.source.as_str(),
+        record.decision.fingerprint
     );
     Some(stored.id)
 }
@@ -767,7 +767,7 @@ mod tests {
             .expect("freshness reads")
         {
             DesignFreshness::Stale { recorded, current } => {
-                assert_eq!(recorded, record.fingerprint);
+                assert_eq!(recorded, record.decision.fingerprint);
                 assert_eq!(current, fingerprint(&stored));
             }
             other => panic!("a record from another design must read as stale, got {other:?}"),
@@ -818,7 +818,7 @@ mod tests {
         {
             DesignFreshness::Stale { recorded, current } => {
                 assert_eq!(
-                    recorded, record.fingerprint,
+                    recorded, record.decision.fingerprint,
                     "the fingerprint the design was decided from"
                 );
                 assert_eq!(

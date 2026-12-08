@@ -4,7 +4,7 @@
 //! Cargo build module — owns Rust/Cargo project analysis and build logic.
 //!
 //! This is the pilot module for the static build-module architecture. It is a
-//! long-lived `ChildActor` spawned once at startup. The `BuildManagerActor`
+//! long-lived `ChildActorSystem` spawned once at startup. The `BuildManagerActor`
 //! routes requests to it via the shared `BuildModuleMessage` protocol.
 
 use async_trait::async_trait;

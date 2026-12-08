@@ -3808,6 +3808,7 @@ pub fn library_facts(root: &Path) -> crate::build::application_spec::LibraryFact
             .into_iter()
             .map(|name| crate::build::application_spec::LibraryComponent {
                 kind: component_kind(root, &name),
+                provides: Vec::new(),
                 name,
             })
             .collect(),
@@ -3832,21 +3833,6 @@ pub fn component_names(root: &Path) -> Vec<String> {
         .collect();
     names.sort();
     names
-}
-
-/// A component's **kind**, as a design's role says it.
-///
-/// The two vocabularies are the same two words on purpose, and this is where they must agree: the
-/// design's role decides the skeleton `add_component` writes, and the kind is then a fact of the
-/// component's own `CMakeLists.txt`. A variant added to one and not the other fails to compile here,
-/// which is the point of writing the conversion rather than casting between strings.
-impl From<crate::build::application_spec::ComponentRole> for ComponentKind {
-    fn from(role: crate::build::application_spec::ComponentRole) -> Self {
-        match role {
-            crate::build::application_spec::ComponentRole::Driver => ComponentKind::Driver,
-            crate::build::application_spec::ComponentRole::Library => ComponentKind::Library,
-        }
-    }
 }
 
 /// Apply a **design's** component plan to the library at `root`: write the stubs it asks for, and say
@@ -3888,65 +3874,7 @@ pub fn apply_component_plan(
     })
 }
 
-/// What a component **is**.
-///
-/// Stated rather than guessed — the same rule the project follows with `SPIRE_PROJECT_STRUCTURE` — and
-/// the one question that decides a component's skeleton: whether it has a seam at all.
-///
-/// Both kinds are **board-agnostic**. A driver owns a bus *handle* and takes no pins, ports or
-/// addresses; a library names no device at all. A board support package is therefore not a kind of
-/// component here: nothing in a component library carries a board fact, and where a project needs a
-/// board it is an existing ESP-IDF or third-party component included at the *application* level.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ComponentKind {
-    /// A **protocol driver**: one device, one bus. It gets a seam and a fake bus, because a protocol
-    /// is the one layer that talks to something that is not there during a test.
-    Driver,
-    /// **Pure code**: an algorithm, a filter, a codec, a framework of plain functions. No device, no
-    /// bus, no board — so no seam and no fake, and its host test is an ordinary unit test, because
-    /// there is nothing to stand in for.
-    Library,
-    /// An application **actor**: a message, the state behind it and a task of its own. It is a
-    /// component because that is what an actor already is — a directory with a manifest, an
-    /// `include/`, and a `.cpp` — and it names the `actors` framework rather than a device.
-    ///
-    /// Emitted by [`application_scaffold`], never by [`add_component`]: an actor belongs to an
-    /// application's composition, not to a library's product.
-    Actor,
-    /// An application **ramen stage**: what it pulls, what it pushes, and the code between them.
-    /// Like an actor, it is a component of the *application* and names the `ramen` framework.
-    Stage,
-}
-
-impl ComponentKind {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            ComponentKind::Driver => "driver",
-            ComponentKind::Library => "library",
-            ComponentKind::Actor => "actor",
-            ComponentKind::Stage => "stage",
-        }
-    }
-
-    /// The kind from its key. Anything else is `None`: an unknown kind is not a default.
-    pub fn from_str(kind: &str) -> Option<Self> {
-        match kind.trim().to_ascii_lowercase().as_str() {
-            "driver" => Some(ComponentKind::Driver),
-            "library" => Some(ComponentKind::Library),
-            "actor" => Some(ComponentKind::Actor),
-            "stage" => Some(ComponentKind::Stage),
-            _ => None,
-        }
-    }
-
-    /// Whether this kind is one the **library** grows — a directory a user adds with
-    /// [`add_component`]. An actor and a stage are the opposite: the *application's* own units,
-    /// written by [`application_scaffold`] from a reviewed design, and a library that grew one would
-    /// be a library no application could reuse.
-    pub fn is_library_component(self) -> bool {
-        matches!(self, ComponentKind::Driver | ComponentKind::Library)
-    }
-}
+pub use spire_core::app_model::application::ComponentKind;
 
 /// What a component says it is, in its own `CMakeLists.txt`.
 pub const COMPONENT_KIND_KEY: &str = "SPIRE_COMPONENT_KIND";

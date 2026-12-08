@@ -3,7 +3,7 @@
 
 //! Build modules — static child actors that own language/build-system logic.
 //!
-//! Each build module is a long-lived `ChildActor` spawned once at startup.
+//! Each build module is a long-lived `ChildActorSystem` spawned once at startup.
 //! The `BuildManagerActor` maintains a router (config filename → module sender)
 //! and is the single point of access for all build/analysis actions.
 //!

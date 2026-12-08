@@ -822,7 +822,7 @@ fn init_actor_system() {
             })
             .await;
 
-        // Spawn the FileWatcherActor (a plain Actor, not a ChildActor) and
+        // Spawn the FileWatcherActor (a plain Actor, not a ChildActorSystem) and
         // bridge its debounced batches into ProjectSyncMessage::FileChanged.
         let (file_watcher_tx, _fw_handle) = system
             .spawn(spire_core::subsystems::tools::file_watcher::FileWatcherActor::new());
