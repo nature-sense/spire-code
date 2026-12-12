@@ -290,6 +290,14 @@ fn init_actor_system() {
             let _ = r.await;
         }
 
+        // ── Install the capability overlay ──
+        // Before anything reads the vocabulary. This boot path runs no startup phase — the CLI's
+        // `VocabularyInstallPhase` is never reached here (the phase chain waits for `project/open`) —
+        // so without this line the app would read the embedded floor only: `capabilities/vocabulary`
+        // would offer fewer names than the CLI's picker, and a composition or brief naming a capability
+        // a person added to `capabilities.yaml` would be refused as a misspelling.
+        let _ = crate::capability_overlay::install_and_report();
+
         // ── Seed the platform + capability graph ──
         // The registry (boards + chips) is user-level, so it belongs in the shared knowledge store
         // rather than a project graph. The CLI runs this through `PlatformBootstrapPhase`; the FFI

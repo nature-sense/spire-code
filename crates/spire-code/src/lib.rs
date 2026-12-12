@@ -47,4 +47,5 @@ pub use spire_core::actors::{Actor, ToolInfo};
 pub static PLATFORM_DIR_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 pub mod capabilities;
+pub mod capability_overlay;
 pub mod capability_vocabulary;

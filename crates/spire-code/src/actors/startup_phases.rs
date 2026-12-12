@@ -10,7 +10,7 @@
 //!
 //! Phase chain:
 //!   GraphInitPhase (serial)
-//!     → ParallelInitPhase (fires 5 inits concurrently)
+//!     → ParallelInitPhase (fires 6 inits concurrently)
 //!     → ParallelConnectPhase (fires 4 connects concurrently)
 //!     → RegisterToolsPhase (serial — needs MCP connected)
 //!     → Done → publish 100%, set Ready
@@ -350,6 +350,42 @@ impl StartupPhase for GraphInitPhase {
 
     async fn handle_message(&mut self, _msg: SystemMessage, _ctx: &PhaseContext) -> PhaseResult {
         PhaseResult::InProgress // Should not receive messages — completes synchronously
+    }
+}
+
+// ── VocabularyInstallPhase ──────────────────────────────────────────────────
+
+/// Installs the **capability overlay** (`capability_overlay`) before anything reads the vocabulary.
+///
+/// First in `parallel_init`, and the group runs its sub-phases one after another (`PhaseGroup::start`
+/// awaits each in turn), so this precedes `PlatformBootstrapPhase` — which is the ordering that
+/// matters, because the platform seeder, the application validator
+/// (`spire_core::app_model::application`) and the brief validator all read the vocabulary, and a name
+/// the overlay adds must be *known* to them rather than refused as a misspelling. A composition whose
+/// resource names a capability a person added is a thing the app must be able to write down.
+///
+/// It needs the graph for nothing and always completes: an absent overlay is the normal case, and a
+/// refused or unreadable one is logged by
+/// [`crate::capability_overlay::install_and_report`] while the embedded grammar stands. Startup must
+/// not fail over a file a person may fix.
+pub struct VocabularyInstallPhase;
+
+#[async_trait]
+impl StartupPhase for VocabularyInstallPhase {
+    fn name(&self) -> &'static str {
+        "vocabulary_install"
+    }
+
+    async fn start(&mut self, ctx: &PhaseContext) -> PhaseResult {
+        ctx.publish_progress("loading_vocabulary", "Loading the capability overlay", 10.0)
+            .await;
+        info!("SystemActor: installing the capability overlay");
+        let _ = crate::capability_overlay::install_and_report();
+        PhaseResult::Complete
+    }
+
+    async fn handle_message(&mut self, _msg: SystemMessage, _ctx: &PhaseContext) -> PhaseResult {
+        PhaseResult::InProgress
     }
 }
 
@@ -2614,6 +2650,7 @@ pub fn build_startup_phases(mcp_config_path: Option<PathBuf>) -> Box<dyn Startup
     let parallel_init = PhaseGroup::new(
         "parallel_init",
         vec![
+            Box::new(VocabularyInstallPhase),
             Box::new(EmbedderInitPhase),
             Box::new(McpBootstrapPhase::new(mcp_config_path)),
             Box::new(PlatformBootstrapPhase),
