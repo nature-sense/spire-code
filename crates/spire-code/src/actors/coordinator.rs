@@ -982,7 +982,7 @@ impl CoordinatorActor {
         //
         // `domain` is an **override**: naming one replaces the pair with that corpus alone, which is
         // what makes a single corpus selectable from the UI. Empty asks the pair (the facts for the
-        // bytes, `esp-idf-lib` for the shape) — see `retrieve_component_reference`.
+        // bytes, `esp-idf-lib` for the structure) — see `retrieve_component_reference`.
         let domain = args
             .get("domain")
             .and_then(|v| v.as_str())
@@ -1184,7 +1184,7 @@ impl CoordinatorActor {
     ///
     /// **Two corpora, asked together** (see `component_device_lookups`): the part number against
     /// `device-facts`, the only source of *this* device's bytes, and the device in prose against
-    /// `esp-idf-lib`, where its shape comes from. Each section is labelled with what it is evidence
+    /// `esp-idf-lib`, where its structure comes from. Each section is labelled with what it is evidence
     /// *of*, because a model told to write a protocol from retrieved material has to know which block
     /// states the command words and which is a comparable device's driver — taking the second one's
     /// command word is the failure this pairing exists to prevent.
@@ -1527,7 +1527,7 @@ impl crate::build::modify_code::CodeModifyBackend for CoordinatorComponentModify
                     return crate::build::autofix::ErrorsByFile::new();
                 }
                 // The commands' own output, kept before the per-file map is built: a link error (the
-                // common shape of a cross-file mismatch) has no `file:line:col`, so it exists only here.
+                // common structure of a cross-file mismatch) has no `file:line:col`, so it exists only here.
                 *self.failed_build_output.lock().unwrap() = Some(built.output.clone());
                 // A failed build is reported per file where the compiler named one, and under the
                 // component itself where it did not (a missing `REQUIRES`, a link error): an empty map
@@ -4141,7 +4141,7 @@ impl CoordinatorActor {
 
     /// Open + analyze a project directory. Sets the shared project root and
     /// analysis, bootstraps per-project graph/MCP/project actors, and returns
-    /// the Swift-shaped ProjectInfo.
+    /// the Swift-structured ProjectInfo.
     async fn handle_project_open(&self, params: &serde_json::Value) -> serde_json::Value {
         let (registry, ffi_state) = match self.ffi_deps() {
             Ok(d) => d,
@@ -4794,7 +4794,7 @@ impl CoordinatorActor {
     /// "what is running", and the stale one would be the one shown.
     ///
     /// A tool-level failure comes back as `error` (from the board's `isError`) so the UI reads one
-    /// shape, and the board's own words survive — they name the pid, the signal and the log path.
+    /// structure, and the board's own words survive — they name the pid, the signal and the log path.
     async fn handle_device_tool(
         &self,
         tool: &str,
@@ -6401,7 +6401,7 @@ impl CoordinatorActor {
     ///
     /// Two questions in one answer, and deliberately not the same kind of thing: `ok` is about the tree
     /// and it asks the caller to do something, while a stale or absent decision is a fact about the
-    /// project's history that nothing in the tree is wrong about. One shape for the two, so the second is
+    /// project's history that nothing in the tree is wrong about. One structure for the two, so the second is
     /// never written as though it moved the first.
     fn verify_application_answer(
         gaps: &[String],
@@ -6597,7 +6597,7 @@ impl CoordinatorActor {
         let found = group_diagnostics(&diagnostics);
         if found.is_empty() {
             // A build whose output names no `error:` line has nothing to repair — a warning is not a
-            // broken build — but the **shape** is the same as a repair's, because the caller decodes it
+            // broken build — but the **structure** is the same as a repair's, because the caller decodes it
             // as one. See [`Self::repair_reply`].
             return Self::repair_reply(
                 Vec::new(),
@@ -6612,13 +6612,13 @@ impl CoordinatorActor {
             .await
     }
 
-    /// **The one shape a repair answers in**, whichever answer the build earned.
+    /// **The one structure a repair answers in**, whichever answer the build earned.
     ///
     /// `steps`/`diagnostics`/`refused`/`unrepaired`/`next` are what the caller decodes, so both answers —
     /// a rewrite pass and "there was nothing to repair" — are built here and neither can drift from the
     /// other. They *had* drifted: the nothing-to-repair answer omitted the two lists it had no use for,
     /// and a warning-only build came back to the caller as "the repair could not run: Key 'refused' not
-    /// found", taking the whole build→repair→rebuild verify down with it. A shape that is only ever
+    /// found", taking the whole build→repair→rebuild verify down with it. A structure that is only ever
     /// built in one place cannot do that again.
     fn repair_reply(
         steps: Vec<crate::subsystems::project::project_creation::CreationStep>,
@@ -7326,7 +7326,7 @@ struct PlatformListing<'a> {
     kind: crate::platform::PlatformKind,
 }
 
-/// One entry of the `platforms/config` payload: the typed platform — the **same shape**
+/// One entry of the `platforms/config` payload: the typed platform — the **same structure**
 /// `platforms/list` sends, so the client decodes it with the model it already has — plus everything
 /// the graph holds about it, read from its edges (`realizes` / `provides` / `carries` / `pins`,
 /// each value included).
@@ -7646,7 +7646,7 @@ mod composition_params_tests {
     #[test]
     fn a_design_answer_names_the_door_it_came_through() {
         // A composition a person wrote is read through `createProject/ParseComposition`, and the answer
-        // says so — in the same shape the wizard's review step already handles.
+        // says so — in the same structure the wizard's review step already handles.
         let answer =
             CoordinatorActor::handle_create_project_parse_composition(&serde_json::json!({
                 "text": crate::build::application_spec::examples::PM25_METER,
@@ -7709,7 +7709,7 @@ mod composition_params_tests {
 mod verify_application_tests {
     use super::*;
 
-    /// The composition gate, in the shape it answers in: a tree written without the framework is refused
+    /// The composition gate, in the structure it answers in: a tree written without the framework is refused
     /// **by name**, and what the gate cannot look at it does not bless — a gate that passes when it could
     /// not look is worse than no gate.
     #[test]
@@ -8023,7 +8023,7 @@ mod application_design_tests {
     use super::*;
 
     /// **The design the panel shows is the design the tree states**, read back whole and in both of the
-    /// shapes the viewer needs — and read *without writing*.
+    /// structures the viewer needs — and read *without writing*.
     ///
     /// The record beside the composition is left deliberately wrong, so that "writes nothing" is a fact
     /// this test states rather than an intention: the settling read would have repaired it, and this read

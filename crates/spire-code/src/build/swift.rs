@@ -658,7 +658,7 @@ fn parse_swiftpm(root: &Path) -> Result<SwiftPmManifest, String> {
                 .and_then(|v| v.as_str())
                 .map(|s| s.to_string());
             // SwiftPM targets are single-source-set (host / Single): one
-            // source group per target, mirroring the Rust single-target shape.
+            // source group per target, mirroring the Rust single-target structure.
             let source_units = source_path
                 .as_ref()
                 .map(|p| {

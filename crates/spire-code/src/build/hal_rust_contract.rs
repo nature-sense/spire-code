@@ -6,7 +6,7 @@
 //! The C++ HAL models a contract as an abstract class and its implementation as a
 //! per-platform subclass; the Rust HAL models them as a `trait` and an `impl`. The drift
 //! question is identical in both — *which methods does the contract require that this
-//! implementation does not provide?* — so this module answers it in the same shape
+//! implementation does not provide?* — so this module answers it in the same structure
 //! `extract_contract_methods_cpp` answers it for C++.
 //!
 //! `trait_item` and `impl_item` were already mapped in `ast_parser::rust_language_config`, and
@@ -127,7 +127,7 @@ fn collect_impls(node: Node, content: &str, out: &mut Vec<(String, Vec<String>)>
     }
 }
 
-/// A structural Rust syntax problem, in the same shape `cpp_syntax_check` reports one.
+/// A structural Rust syntax problem, in the same structure `cpp_syntax_check` reports one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RustSyntaxError {
     pub line: u32,
@@ -435,7 +435,7 @@ pub fn missing_trait_methods_rust(
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────
-// Coverage, in the shape `hal_missing_impls` already consumes
+// Coverage, in the structure `hal_missing_impls` already consumes
 // ─────────────────────────────────────────────────────────────────────────────────────
 
 use crate::build::generic_helpers::HalInterfaceCoverage;
@@ -451,7 +451,7 @@ use std::path::{Path, PathBuf};
 pub type RustContract = Vec<(String, Vec<String>)>;
 
 /// The **embedded-HAL** layout: a contract crate (`crates/<prefix>-hal`) and one backend crate
-/// per board family (`crates/<prefix>-hal-<family>`) — the shape the `embedded-hal` project type
+/// per board family (`crates/<prefix>-hal-<family>`) — the structure the `embedded-hal` project type
 /// scaffolds.
 ///
 /// Naming is the discovery here, exactly as it is for the C++ path (`hal/implementations/<plat>`)
@@ -525,7 +525,7 @@ pub fn embedded_hal_layout(
     (contracts, backends)
 }
 
-/// The Rust HAL's coverage map, in the same shape as `hal_platform_coverage_map`.
+/// The Rust HAL's coverage map, in the same structure as `hal_platform_coverage_map`.
 ///
 /// A **sibling** to that C++ function rather than a branch inside it. The C++ path is proven
 /// and carries the whole HAL workflow; the embedded work must not put it at risk to add
@@ -568,7 +568,7 @@ pub fn rust_platform_coverage_map(
             contracts.insert(stem.to_string(), traits);
         }
     }
-    // The embedded-HAL layout contributes contracts of its own: same stem-keyed shape, different
+    // The embedded-HAL layout contributes contracts of its own: same stem-keyed structure, different
     // tree (`crates/<prefix>-hal/src/hal/*.rs`). Merged rather than branched so a project mid-way
     // between the two layouts still measures everything it has.
     let (rust_contracts, rust_backends) = embedded_hal_layout(root);
@@ -711,7 +711,7 @@ pub fn rust_platform_coverage_map(
             );
         }
         // A Rust backend also owes its **board** — the constructors nothing else can supply. Measured
-        // both when the project declares no contract traits of its own (the scaffolded shape) and
+        // both when the project declares no contract traits of its own (the scaffolded structure) and
         // when it does, because either way it is something a second family must reproduce.
         // `None` when the directory declares no `Board`, so a C++ platform — or a hand-written HAL
         // with no board — is never asked for a constructor it never had.
@@ -726,7 +726,7 @@ pub fn rust_platform_coverage_map(
 mod tests {
     use super::*;
 
-    /// A contract in the shape `spire-hal` actually uses: one required method, one provided.
+    /// A contract in the structure `spire-hal` actually uses: one required method, one provided.
     const CONTRACT: &str = r#"
 /// A single binary output.
 pub trait Led {
@@ -804,7 +804,7 @@ pub trait Led {
         assert_eq!(drift[0].0, "A");
     }
 
-    /// The coverage map on a real temp project — this is the shape `hal_missing_impls`
+    /// The coverage map on a real temp project — this is the structure `hal_missing_impls`
     /// renders, so it is the contract between the Rust branch and the rest of Spire.
     #[test]
     fn a_rust_contract_becomes_coverage_the_way_a_cpp_one_does() {

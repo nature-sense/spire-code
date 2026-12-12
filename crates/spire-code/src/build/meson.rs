@@ -486,7 +486,7 @@ impl MesonBuildModule {
             }
         }
 
-        // Structural shape of this Meson project — drives how the UI presents
+        // Structure of this Meson project — drives how the UI presents
         // the tree:
         //   Hal           → hal_interfaces present (contracts + virtual per-platform targets)
         //   SingleSource  → multiple platform_targets but no HAL contracts
@@ -501,7 +501,7 @@ impl MesonBuildModule {
 
         // ── Domain projection ─────────────────────────────────────────────
         // Named slices the UI selects and the LLM edits within. For the Hal
-        // shape: `common` (toolkit + HAL contracts) + one platform domain per
+        // structure: `common` (toolkit + HAL contracts) + one platform domain per
         // non-host target (that platform's app + HAL impl, its deps, and its
         // build spec). Single-host projects get a single `common` domain only
         // when the project is actually composite; Native projects get none
@@ -3524,7 +3524,7 @@ mod tests {
                 b"hal_impl_rpi5_sources = files('implementations/rpi5/camera_hal_imx219.cpp')\n",
             )
             .unwrap();
-        // Real ai-traps shape: `app_sources` is platform-local (assigned in
+        // Real ai-traps structure: `app_sources` is platform-local (assigned in
         // THIS section), `rpi5_hal_sources` aliases the hal/ container var,
         // and the executable() mixes all three with `+`.
         std::fs::File::create(root.join("rpi5/meson.build"))
@@ -3601,7 +3601,7 @@ mod tests {
         );
     }
 
-    /// The analyzer classifies the project's structural shape so the UI can
+    /// The analyzer classifies the project's structure so the UI can
     /// pick the right tree presentation:
     /// - plain single-host Meson project → Native
     /// - multi-platform Meson WITHOUT HAL contracts → SingleSource
@@ -3845,7 +3845,7 @@ mod tests {
             .unwrap()
             .write_all(b"project('ai-traps', 'cpp')\nsubdir('rpi5')\n")
             .unwrap();
-        // Exactly the ai-traps shape: executable + find_library dependency calls.
+        // Exactly the ai-traps structure: executable + find_library dependency calls.
         std::fs::File::create(tmp.path().join("rpi5/meson.build"))
             .unwrap()
             .write_all(

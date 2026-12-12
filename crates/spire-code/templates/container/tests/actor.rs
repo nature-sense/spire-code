@@ -158,7 +158,7 @@ impl<M, const N: usize> Mailbox for Ring<M, N> {
     }
 }
 
-/// An actor plus its mailbox — the *shape* a runtime supplies (FreeRTOS swaps the ring for a
+/// An actor plus its mailbox — the *structure* a runtime supplies (FreeRTOS swaps the ring for a
 /// queue and `pump` for a task).
 struct HostTask<A: Actor, const N: usize> {
     actor: RefCell<A>,

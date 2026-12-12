@@ -304,7 +304,7 @@ fn init_actor_system() {
         // never sends `SystemMessage::Initialize` (the phase chain waits for `project/open`), so
         // without this step the app would never write the platform or capability nodes and edges —
         // and the capability seeder would be invisible here. `platform_seed_payload` flattens each
-        // entry's capability blocks into the shape `spire-core`'s seeder consumes.
+        // entry's capability blocks into the structure `spire-core`'s seeder consumes.
         {
             use spire_core::actors::MemoryGraphMessage as MgMsg;
 
@@ -925,7 +925,7 @@ fn init_actor_system() {
     INITIALIZED.store(true, Ordering::Release);
 }
 
-/// Serialize a `ProjectAnalysis` into the Swift-expected JSON shape
+/// Serialize a `ProjectAnalysis` into the Swift-expected JSON structure
 /// (project name, root, languages, buildSystems, architecture, subprojects, fileTree).
 /// Find a directory node in the file tree by its relative path ("" = root).
 /// Populate first-class BuildTarget / Dependency / Platform nodes into the
@@ -934,7 +934,7 @@ fn init_actor_system() {
 /// `project/open` bootstraps BuildSystem nodes with generic metadata, but the
 /// rich metadata (targets/deps/platforms from BuildManager) is needed so
 /// `project/getBuildTarget` can traverse the graph. This helper creates the
-/// same node/edge shapes as `rebuild_build_systems` in project_sync:
+/// same node/edge structures as `rebuild_build_systems` in project_sync:
 ///   BuildTarget  — subtype "BuildTarget", BelongsTo → BuildSystem
 ///   Dependency   — subtype "Dependency", BelongsTo → BuildSystem, DEPENDS_ON ← target
 ///   Platform     — subtype "Platform", BelongsTo → BuildSystem
@@ -1648,7 +1648,7 @@ pub(crate) fn serialize_analysis(
                 json
             );
         }
-        // INFO, not debug: `structure` is the key the UI gates per-shape action
+        // INFO, not debug: `structure` is the key the UI gates per-structure action
         // surfaces on (the container's board/driver actions, say), and the app's
         // tracing filter defaults to `info` (see `init_tracing`) — so a
         // debug-only line could never be seen where the gate actually matters.
@@ -2451,7 +2451,7 @@ mod serialize_analysis_tests {
             "{json}"
         );
         // The key is always present — `null` for an entry that is not a component and for one that
-        // states nothing — so the Swift side has one shape to decode rather than two absences.
+        // states nothing — so the Swift side has one structure to decode rather than two absences.
         assert_eq!(kind_of(""), Some(serde_json::Value::Null), "{json}");
 
         // **And whose component it is.** `actors` is a framework component; the others are the

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (c) 2026 NatureSense
 
-//! **SpireApp** scaffold — the Rust/SwiftUI monorepo shape.
+//! **SpireApp** scaffold — the Rust/SwiftUI monorepo structure.
 //!
 //! Emits a complete `spire-<name>` project: a Cargo workspace with one
 //! `crates/spire-<name>` crate (rlib + cdylib) built on `spire-actor` +

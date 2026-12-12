@@ -100,9 +100,9 @@ carry the same chained-fixup export layout.) Re-verified with a `strip=none`
 build of the cdylib and a fresh `make app` + launch. A `tools/check_dylib.py`
 helper dlopens the dylib to catch regressions.
 
-## 6. SpireApp project shape (Rust + SwiftUI monorepo)
+## 6. SpireApp project structure (Rust + SwiftUI monorepo)
 
-Done (2026-09-02): generalized the project-shape concept beyond HAL with a new
+Done (2026-09-02): generalized the project-structure concept beyond HAL with a new
 `ProjectStructure::SpireApp`. The wizard (Rust toolchain → "Spire app") now
 scaffolds a complete `spire-<name>` monorepo: a Cargo workspace with a
 `crates/spire-<name>` crate (rlib + cdylib) on `spire-actor`/`spire-core`
@@ -121,13 +121,13 @@ the dylib over the JSON FFI, and `build/assemble-app.sh`/`Makefile` glue.
   SpireApp (no LLM needed to propose the structure).
 - Fill: `generic_helpers::spire_framework_hints()` (curated spire-actor/
   spire-core API surface) is injected into the `FillProject` prompt.
-- Analysis: `cargo::analyze` detects the shape (workspace + `ui/swift/`
+- Analysis: `cargo::analyze` detects the structure (workspace + `ui/swift/`
   + spire deps) → `structure = spire_app`, `project_type = "spire_app"`, and
   `core`/`ui` `ProjectDomain`s.
 - UI: New Project wizard gains the Spire app choice; project analysis shows a
   "Spire app" badge.
 - Templates: `templates/spire-app/` (best practices + minimal example).
-- Tests: scaffold emits the monorepo, analyze detects the shape, structure
+- Tests: scaffold emits the monorepo, analyze detects the layout, `structure`
   keys roundtrip, framework hints cover the API. E2E: materialized a
   `spire-quicknotes` scaffold, `cargo build --release` + `swift build` +
   dlopen + `assemble-app.sh` + app launch all succeeded.
@@ -383,7 +383,7 @@ entry tracks the work end to end.
   changed"; it reads `git status --porcelain` and separates modified from created, because the two
   are undone differently (`git checkout --` versus deleting). A board is needed for the whole loop,
   so what is pinned here is the prompt, the git refusal, the two change lists, and the preconditions;
-  the loop's rounds are exercised by the same shape as the fill's (the verify spine).
+  the loop's rounds are exercised by the same structure as the fill's (the verify spine).
 - [x] 5. M5 — trap control + all boards (done 2026-09-17). Tools `run` / `start` / `stop` /
       `status` / `logs`, generalized across boards. The board side lands first (`spire-target-mcp @
       4dad5c7`), because it is the machine holding the processes: `procs.rs` is a name → pid table for
@@ -476,7 +476,7 @@ projects**: a project depends on `spire-hal` and never on a vendor SDK.
       `embassy-rp`) is not, so the abstraction has to hold without std or it is an ESP32
       API with a nicer name. A `std` backend may implement `no_std` traits; the reverse is
       impossible. `actor::{Actor, Mailbox, SendError, Spawner}` is deliberately the same
-      SHAPE as the host's `spire_actor::Actor` (a `Message` type and a `handle`), differing
+      STRUCTURE as the host's `spire_actor::Actor` (a `Message` type and a `handle`), differing
       only in the runtime — `async`/tokio on the host, synchronous/**FreeRTOS** on device.
       `Spawner` is the executor seam and a backend's only obligation. Contracts start with
       `hal::{Led, DelayMs}` plus `HalError` (ours, not `std::io::Error`, because a trait
@@ -599,7 +599,7 @@ step the earlier one did not have: **the check that the chip is running the byte
 IDF prints `ELF file SHA256` at app startup, and it matched our ELF's own prefix — `shasum -a
 256 …/blink-esp32` → `00f1a099d`, device → `ELF file SHA256: 00f1a099d…`. An exit-0 flash says
 the tool believed it worked; a hash match says the *silicon* is running this build. The leg's
-shape is now pinned by `a_real_board_is_flashed_through_the_flash_leg` (`#[ignore]`d, skipped
+structure is now pinned by `a_real_board_is_flashed_through_the_flash_leg` (`#[ignore]`d, skipped
 unless `SPIRE_FLASH_PROJECT` names a project with a binary — an embedded-HAL project is a library,
 so there is nothing in *it* to flash). It asserts the command too, not just the exit code, because
 `--chip <platform>` and `--port` are where the leg's decisions show up.
@@ -745,11 +745,11 @@ install` first" previously existed only in code comments — the one place a use
 What this is: a **new create-project type** in the wizard that interactively builds a
 firmware HAL the way the existing *cross-platform with HAL* type builds a C++ one — contract
 first, then a scaffold and a fill per platform — but for Rust, with the contract a set of
-`trait`s and each platform a **backend crate**. The target repo shape is the `spire-hal`
+`trait`s and each platform a **backend crate**. The target repo structure is the `spire-hal`
 sibling (`spire-hal` contract + `spire-hal-std` executor + `spire-hal-esp32` / `spire-hal-rp2040`
 backends), and the multi-platform claim is true from day one: **esp32 family + rp2040**.
 
-The analogy, so the shape is obvious: contract ⇄ `hal/api/*.hpp`; impl ⇄ a backend crate;
+The analogy, so the structure is obvious: contract ⇄ `hal/api/*.hpp`; impl ⇄ a backend crate;
 `meson.build` wiring ⇄ `Cargo.toml` + `.cargo/config.toml` + `build.rs`; and the drift measure
 already exists on both sides (`extract_contract_methods_cpp`, `missing_trait_methods_rust`,
 merged in `hal_missing_impls`). Reused as-is: the `createProject/*` wizard pipeline, the
@@ -804,7 +804,7 @@ build/flash leg.
         `hal_missing_impls` reports `stub` and the Swift maturity label (which reads `is_stub`)
         shows it without a UI change. Four tests pin the scaffold's own stub, the same file once
         filled, `-std` not becoming a platform, and `hal/mod.rs` not becoming an interface.
-        Running the plan against the **real `spire-hal` workspace** then caught what tests shaped
+        Running the plan against the **real `spire-hal` workspace** then caught what tests structured
         like the scaffold could not: that workspace's `time.rs` declares `DelayMs`, so matching the
         stem alone reported a written implementation as `none` — the one failure that makes a fill
         rewrite code that is already there. The match is now **trait-name first, stem second** (a
@@ -1011,14 +1011,14 @@ test's project on disk so its backends can be built by hand; doing that found th
   "the following traits which provide `set_high` are implemented but not in scope", naming a trait
   that does not provide it for that `Pin`. The scaffold test now pins the version, so this cannot
   regress silently.
-- **The limit, closed**: the vendor API's *shape* cannot be guaranteed by a prompt. rp2040:
+- **The limit, closed**: the vendor API's *structure* cannot be guaranteed by a prompt. rp2040:
   `gpio::Output` does not exist (the type is `FunctionSio<SioOutput>`, and `Pin` takes three
   parameters). esp32: `PinDriver<'d, MODE>` takes **one** generic since 0.47 (`PinDriver::output`
   erases the pin) where the model wrote two, and `AnyOutput` does not exist. `spire-hal`'s
   hand-written esp32 backend documents that trap in a comment — the knowledge was in the repo and
   never reached the prompt.
   Two legs, both landed:
-  - **(a) the data**: `library_hints` name the shapes for all five embedded entries (`rp2040` and the
+  - **(a) the data**: `library_hints` name the structures for all five embedded entries (`rp2040` and the
     four esp ones; the prompt already injects the field). The rp2040 entry's claim was *wrong* —
     it said `embedded_hal::digital::v2::OutputPin` — so the compiler's output, not memory, is what
     the text now repeats.
@@ -1037,7 +1037,7 @@ test's project on disk so its backends can be built by hand; doing that found th
   because the esp32 leg was believed to need an SDK this machine lacked. With that corrected (the SDK
   was installed; see below), the same loop runs for esp32c6 and **passed on the first answer**:
   `{"built":true,"repaired":false,"rounds":0}` — no repair needed. What the model wrote is worth
-  recording, because it is the shape the platform hints describe: `PinDriver<'static, Output>` with the
+  recording, because it is the structure the platform hints describe: `PinDriver<'static, Output>` with the
   pin **erased** by `PinDriver::output(pin)` and a generic `P: OutputPin + 'static` on `new`, plus
   `set_level(Level::High/Low)` and `active_low` inverted once in `new`.
   That also corrects the note in this entry that said "esp32: `AnyOutput` does not exist and
@@ -1081,7 +1081,7 @@ test's project on disk so its backends can be built by hand; doing that found th
   the same run finds the esp toolchain, sets `LIBCLANG_PATH` and pins
   `ESP_IDF_TOOLS_INSTALL_DIR=global`.
 - **The loop is now bounded at three rounds, not one** (done 2026-09-17, and the first piece of the
-  verify spine). `Repair` stopped being a special case of the fill: the shape gate → build → hand the
+  verify spine). `Repair` stopped being a special case of the fill: the structure gate → build → hand the
   compiler's errors back → rebuild now lives in `build/verify_spine.rs`, and the fill leg implements
   it (`FillArtifact`) instead of repeating it. Two things came out of writing it once:
   - **A setup failure is not a compiler failure.** No module for the platform's `os`, a closed
@@ -1102,7 +1102,7 @@ test's project on disk so its backends can be built by hand; doing that found th
 
 The new-project wizard asked its questions in a **fixed order** — Environment → Targets → Toolchain →
 Structure → Details — which meant every project walked past every question, including the ones its own
-shape had already answered. It is now a tree, and the branch decides the steps:
+structure had already answered. It is now a tree, and the branch decides the steps:
 
     Environment ─┬─ Native ────┬─ Spire UI App         → spire_app
                  │             └─ CLI                  → native
@@ -1117,7 +1117,7 @@ of the registry's own flags — boards are embedded platforms with a `family`, L
 platforms without one — so the wizard filters on what `platforms/list` already says instead of
 re-deriving "is this a board" a second time.
 
-**The decision worth recording: the HAL and the application are two projects, not two shapes of one.**
+**The decision worth recording: the HAL and the application are two projects, not two structures of one.**
 The embedded-HAL project stays a **library** (contract + one backend per board family + the executors)
 — what the drift cascade fills. An application is a **separate project** that *depends on* it: its
 Cargo.toml path-deps the HAL's contract crate and the chosen board's backend crate, exactly the
@@ -1192,9 +1192,9 @@ backend crate it implies (`crates/<hal>-<family>`) shown as a hint. The structur
 
 **The plan had to be built too, and that is what makes the flow work at all.** `PlanView`
 materializes a project by *executing the plan's steps*, so a structure with no template plan falls
-through to the LLM path and writes nothing of its shape. `embedded_app_template_plan` is therefore
+through to the LLM path and writes nothing of its structure. `embedded_app_template_plan` is therefore
 the app's scaffold in step form — the same split `SpireApp`/`EmbeddedHal` use, where the structure is
-fixed before the goal is read and the goal only shapes the code inside it.
+fixed before the goal is read and the goal only structures the code inside it.
 
 **A bug the tests caught by being asked the right question:** the target triple and `MCU` were
 family-level, but one *family* spans chips with different triples (`xtensa-esp32-espidf` for the
@@ -1223,7 +1223,7 @@ exercise found a retrieval bug that made every one of them invisible.
 | corpus | source | what it is for |
 | --- | --- | --- |
 | `esp-rs-book` | github `esp-rs/book` | the *decisions*: toolchain, `esp-idf-sys` + the build env, std-vs-`no_std`, flashing. Prose, so the parser is at its best here |
-| `esp-idf-hal` | github `esp-rs/esp-idf-hal` | the API a generated backend calls: `src/` (doc comments *are* the reference) **and** `examples/` (real, compiling usage — a call shape is usually visible there and nowhere else) |
+| `esp-idf-hal` | github `esp-rs/esp-idf-hal` | the API a generated backend calls: `src/` (doc comments *are* the reference) **and** `examples/` (real, compiling usage — a call structure is usually visible there and nowhere else) |
 | `esp-idf` | github `espressif/esp-idf` | the layer underneath: Kconfig settings, partition tables, the C API the bindings expose as `esp_idf_sys`. Scoped to `docs/en` — the repo is 22,010 files and almost none of the rest is documentation |
 | `rust` | **local** `~/.rustup/toolchains/esp/lib/rustlib/src/rust/library` | `core`/`std`/`alloc`, as the board toolchain compiles them: `-Zbuild-std` builds std from exactly this tree, so a generated crate calls the API it will link against |
 
@@ -1288,7 +1288,7 @@ esp-rs-book: 37 chunks, 21 sources        (ListDomains — counted straight from
 esp-rs-book: 0 hits                       (every query, for every one of its chunks)
 ```
 
-That is the worst shape a bug can have: the ingestion was right, the count was right, and search
+That is the worst structure a bug can have: the ingestion was right, the count was right, and search
 returned nothing — which reads as "the embedding is poor" or "the corpus is thin", not as a one-line
 query bug.
 
@@ -1408,7 +1408,7 @@ backend's has pinned `embedded-hal = "1"` since the day it was written, because 
 *are* `embedded-hal` methods and a model that imports the wrong major cannot call `set_high`.
 
 The second layer is not a HAL trait at all. It is the concurrency/architecture model the rest of Spire
-leans on: a firmware unit is a `Message` type plus a `handle`, the same shape as the host's
+leans on: a firmware unit is a `Message` type plus a `handle`, the same structure as the host's
 `spire_actor::Actor`, and a message with no handler is a missing implementation — which is what the
 drift measure reads. `embedded-hal` has no opinion about any of that.
 
@@ -1440,7 +1440,7 @@ drift measure reads. `embedded-hal` has no opinion about any of that.
   swapped. `the_same_actor_runs_against_a_different_backend` still passes, which is the claim that had
   to survive: the actor does not change when the board does.
 - `examples/blink-esp32` (the on-hardware proof): `Board::led` / `Board::delay` / `StdSpawner`, actor
-  unchanged in shape.
+  unchanged in structure.
 
 Verified: `cargo test` in spire-hal (4 contract + 3 executor tests, zero warnings);
 `MCU=esp32c6 cargo check -p spire-hal-esp32 --target riscv32imac-esp-espidf` (the RISC-V variant); and
@@ -1464,7 +1464,7 @@ Verified: `cargo test` in spire-hal (4 contract + 3 executor tests, zero warning
 They were coupled (the fill reads the measure, the scaffold's output is the measure's input), so doing
 one alone would have left the suite red. As one change:
 
-- **The scaffold** (`embedded_hal_scaffold.rs`) emits the new shape. The contract crate is `lib.rs` +
+- **The scaffold** (`embedded_hal_scaffold.rs`) emits the new structure. The contract crate is `lib.rs` +
   `actor.rs` with `embedded-hal = "1.0"` re-exported and **no authored traits** — nothing in it is
   fillable. Each backend is a `Board` whose constructors are `unimplemented!()`. `hal/{led,time}.rs`,
   `error.rs` and `HalError` are gone from the emission entirely.
@@ -1483,7 +1483,7 @@ one alone would have left the suite red. As one change:
   a project authors its first trait, and requiring the directory made the crate invisible to the very
   tool that writes it. Its refusal message was corrected to "`crates/*-hal` with a `src`".
 
-**The stub's first shape did not compile, and only a real build found it.**
+**The stub's first structure did not compile, and only a real build found it.**
 `pub fn led() -> impl OutputPin { unimplemented!() }` fails with *"the trait bound `(): OutputPin` is
 not satisfied"* — for a body that never returns the compiler infers the opaque type as `()`. The stub
 returns a concrete `UnimplementedLed`/`UnimplementedDelay` instead, so a scaffolded project builds
@@ -1501,7 +1501,7 @@ for rp2040) and `a_second_wrong_answer_still_gets_a_third_round` (three answers,
 
 ### Step 4 landed — the application
 
-`embedded_app_scaffold.rs` emits the app's `main.rs` against the new shape: the actor is generic over
+`embedded_app_scaffold.rs` emits the app's `main.rs` against the new structure: the actor is generic over
 `OutputPin`/`DelayNs` (the traits the HAL re-exports), `main` takes its delay from `Board::delay()`,
 and the one line that belongs to the board — `board_led()` — is named as `Board::led` rather than
 guessed. The app's own placeholder is `UnimplementedLed` in `main.rs`, and it **implements**
@@ -1520,7 +1520,7 @@ Verified by the test that was written for exactly this: `an_app_cross_compiles_a
 classic ESP32 with the `esp` toolchain and the real SDK — 114 s, green.
 
 Also tidied: the fill's unit tests had one fixture described as "the scaffold's output" while writing
-the *authored-trait* shape. The two are now separate (`project` = a project that authors a trait of
+the *authored-trait* structure. The two are now separate (`project` = a project that authors a trait of
 its own, still a supported path and still measured; `scaffolded_project` = what the scaffold emits),
 and `a_scaffolded_backend_is_one_pending_plan_item` asserts against the latter — `board`, `Board`,
 `led`/`delay`.
@@ -1534,7 +1534,7 @@ a model reads it: point 3 of the scaffolded contract's `lib.rs`, which the HAL f
 verbatim as "the contract itself, not a paraphrase".
 
 Writing a driver is the fallback, for the two cases where the default is not the answer: no crate for
-the device, or a driver that has to be *actor-shaped*. `crates/spire-hal-drivers` is the first one —
+the device, or a driver that has to be *actor-structured*. `crates/spire-hal-drivers` is the first one —
 `Ws2812`, generic over `SpiBus<u8>` and `DelayNs`, with no vendor type, no `#[cfg(board)]` and no chip
 name — and it is host-tested against fakes (`cargo test -p spire-hal-drivers`). It is a `default-member`
 of the workspace *because* it is host-checkable, which is the point of writing drivers against traits.
@@ -1560,7 +1560,7 @@ ecosystem had already standardised. Adopting the standard deletes the bottom lay
 things that were actually ours: the actor model, and the board.
 
 
-**Renamed, and re-shaped: the "HAL" an application depends on is a *container*.** The
+**Renamed, and change the structure ofd: the "HAL" an application depends on is a *container*.** The
 `EmbeddedHal` structure became `Embedded` (the `spire-embedded` container: the actor framework, the
 peripheral drivers, a BSP crate per board), so the argument that names it was renamed with it. The
 wire field is **`embeddedRoot`** (was `halRoot`) and the Rust parameter `embedded_root` (was
@@ -1569,7 +1569,7 @@ refusal an application without it gets now says so: *"an embedded application ne
 depends on: pass `embeddedRoot`"* — so a UI still sending `halRoot` fails by name rather than being
 scaffolded against nothing.
 
-The same rename dropped the phrase "embedded-HAL project" from the docs: it named a shape that no
+The same rename dropped the phrase "embedded-HAL project" from the docs: it named a structure that no
 longer exists (a contract crate implementing our own traits). What an application path-deps is the
 container's library crate, `crates/<project>`.
 
@@ -1598,7 +1598,7 @@ Two consequences worth stating, because both correct an earlier assumption:
   has them; bare-metal needs them **now** (nothing else knows which pin is the LED), while on Linux
   the kernel already owns the low level, so a BSP there would only name the header mapping — useful,
   not yet needed. One concept, two timelines.
-- **The two HAL shapes were always the same idea.** ai-traps' `hal/api` + `hal/implementations/<plat>`
+- **The two HAL structures were always the same idea.** ai-traps' `hal/api` + `hal/implementations/<plat>`
   (camera, NPU, h264) is a *driver library* that has been living **inside** each project; the
   container is a driver library that already lives beside it. Converging means moving the first out,
   not inventing a third thing.
@@ -1680,7 +1680,7 @@ system only after 1–3 hold, since the names are the least of it.
 
 ## The state it landed in (2026-09-20)
 
-Stages 1 and 2 above are done, and the shape is the one that spec was reaching for. Recorded here
+Stages 1 and 2 above are done, and the structure is the one that spec was reaching for. Recorded here
 because two entries it supersedes still sit above, and a reader should meet this first.
 
 - **Two stores, not one.** `~/.spire/<app>/boards/` holds **boards** — 11: the six bare-metal boards,
@@ -1725,7 +1725,7 @@ target is unknown — it always compiles, it has no wrong pins — so the model 
 inference path for a board that has an accelerator, and nothing flags it. Everything below exists to
 make the hardware **known and authoritative**, both before generation and after it.
 
-### The shape
+### The structure
 
 - **YAML is the seed; the graph is the source of truth.** Facts are authored in `boards/` and
   `chips/` because that is easy to create and diff, and seeded into the graph because a graph can
@@ -1740,9 +1740,9 @@ make the hardware **known and authoritative**, both before generation and after 
 - **A board is not one chip.** `companions:` lists silicon a board carries *beside* its host: the
   Stamp-P4 has no radio and gets WiFi/BT/ZigBee/Thread from an on-board ESP32-C6. What *can* be
   attached is a board fact; what *is* attached is a configuration, i.e. a graph edge.
-- **Strict on shape, open on vocabulary.** A misshapen capability is refused; a new name under a
+- **Strict on structure, open on vocabulary.** A malformed capability is refused; a new name under a
   category is legal, so adding a capability is one line in the vocabulary and never a code change.
-- **The schema carries facts; the drivers carry shape.** The generator gets the resolved profile
+- **The schema carries facts; the drivers carry structure.** The generator gets the resolved profile
   plus the trait, never a wall of prose.
 - **Pin granularity:** author *function → pin* (`led: GPIO48`), name *function → interface*
   (`camera: { via: esp32p4, connector: csi0 }`) and let the chip's mux derive the rest. The full
@@ -1751,7 +1751,7 @@ make the hardware **known and authoritative**, both before generation and after 
 ### The plan
 
 1. **Vocabulary** — done (`a7b3b57`): `schema/capabilities.yaml`, 7 categories, 20 names. The
-   validator (strict shape / open vocabulary) is still to write.
+   validator (strict structure / open vocabulary) is still to write.
 2. **Schema + plumbing** — in progress; see below.
 3. **Seed the facts** — chip capabilities, board realization/pins/companions; `esp32c6` returns as
    companion silicon. Gated on reading the physical boards, and it must not block step 2.
@@ -1788,7 +1788,7 @@ Then: capability nodes and `realizes` / `via` / `carries` edges seeded beside th
 Three attempts to add `capabilities` / `realized` / `pins` / `companions` to `Platform` failed on the
 same rock: four new fields break twelve `Platform { … }` literals, and the change is atomic, so it is
 all-or-nothing across eleven fixtures. The attempts above are recorded as a lesson about scripts. They
-are better read as **evidence that the fields were the wrong shape.**
+are better read as **evidence that the fields were the wrong structure.**
 
 They were. Those fields came from the **blob-prop** design — option (a), data living *on the platform
 node* — and this file already chose **(b): capabilities are nodes and edges.** Under (b) nothing needs
@@ -1909,7 +1909,7 @@ assertion that makes it meaningful, follow from it.
 already a test helper in `spire-core/src/graph.rs` (around line 670), and
 `tests/spatial_query_tests.rs` and `tests/tile_actor_tests.rs` are integration tests that bring an
 actor up over a test store. So the pattern for "a `MemoryGraph` over a temp store" is written twice
-already, and the seeder's test is a copy of an existing shape rather than new infrastructure. The one
+already, and the seeder's test is a copy of an existing structure rather than new infrastructure. The one
 thing to check first is whether `create_test_graph()` is visible outside `src/graph.rs`'s test module
 (it looks module-scoped), which decides between reusing it and lifting it into a shared test helper -
 a small decision, not a piece of work. Lesson repeated: the gap I named was found by grep, not by
@@ -1921,7 +1921,7 @@ predicate, to_uuid, properties: &[(&str, &str)])` - and `predicate` is a **free 
 ids **are** the graph uuids (the platform node's id is deliberately the registry id, for exactly that
 reason), so the edges join on ids the seeder already holds. And a test graph is one line:
 `GraphDb::new_in_memory()` - which is all `create_test_graph()` in `src/graph.rs` is, module-scoped,
-so a new test writes the same line rather than needing it lifted. The one remaining shape to copy is
+so a new test writes the same line rather than needing it lifted. The one remaining structure to copy is
 bringing the `MemoryGraphActor` up over that store, which `tests/spatial_query_tests.rs` already
 demonstrates.
 
@@ -1955,7 +1955,7 @@ both exist, and I concluded the seeder could be a free function over `&GraphDb` 
 That skips something plainly visible in the handler: the platform nodes are written through
 `actor.store_attr_node_via_gql`, which maps an `AttrNode` - labels, `node_type`, timestamps, version -
 onto the graph, while `create_node` takes a raw `Vec<(String, selene Value)>`. Writing capability nodes
-with `create_node` directly would either duplicate that mapping or, worse, produce nodes shaped
+with `create_node` directly would either duplicate that mapping or, worse, produce nodes structured
 differently from the platform nodes they sit beside. So: the seeder uses the actor's own paths
 (`store_attr_node_via_gql`, `store_edge_via_gql`), and the test **does** need the actor up - which is
 what `tests/spatial_query_tests.rs` already demonstrates. The free-function idea was right about
@@ -1978,7 +1978,7 @@ which any existing test could see:
    each) while the seeder passed `&[]`, so edges were stored and then **silently dropped by every
    read**. They now carry what the working caller carries (`store_capability_edge_via_gql`), and
    `RelationshipType` gained `Realizes` / `Via` / `Carries`, so the predicates read back **named**
-   rather than as `Unknown` — an edge findable only by shape is not one you can query. (That is also
+   rather than as `Unknown` — an edge findable only by structure is not one you can query. (That is also
    what makes these three immune to the read-back defect found much later, in the second-half-of-the-
    seam entry: a *named* predicate was the one case the reader already handled.)
 
@@ -2253,7 +2253,7 @@ put it**. Not a wizard. The type was decided by the row that opened the sheet, a
 be the tree of questions the flat list replaced.
 
 The location field is not even asked when the folder is already open: an empty project being given a
-shape knows where it lives, so the sheet opens with the folder's own name already in the name field.
+structure knows where it lives, so the sheet opens with the folder's own name already in the name field.
 An **application** gets one more *optional* field — the component library it is built against —
 because it is the one type whose product is a composition, and naming it is what makes item 2 below
 reachable at all.
@@ -2370,7 +2370,7 @@ project/open          {"root":"/tmp/spire-verify/spire-idf"}
 ```
 
 One subproject, named after the project, structured `idf_library`, and no `main`. Regression tests
-pin all three parts — the descent (an IDF-shaped tree resolves to itself, a Cargo project still does,
+pin all three parts — the descent (an IDF-structured tree resolves to itself, a Cargo project still does,
 a wrapper still descends), the marker read, and the suppression, including that an application's
 `main` survives it.
 
@@ -2447,7 +2447,7 @@ that asks for the device and its description, and Edit/Delete per row.
 needs to write one device's protocol, in six parts: what the library says about how its components are
 used (`SPIRE.md`), the **seam** and why a register read is the combined call, the component's **public
 header as it stands** (the contract its sources and its test have to match), the invariants of the
-shape, **what the user knows about the device**, and how the answer will be checked. It deliberately
+structure, **what the user knows about the device**, and how the answer will be checked. It deliberately
 carries neither the source nor the test: `modify_code_prompt` puts each file's current contents in
 front of the model on that file's turn, and the same file twice is a prompt the model has to reconcile
 with itself.
@@ -2546,7 +2546,7 @@ disagree with what the prompt will be told.
 
 **The prompt is per-kind, and the *absences* are the point.** `component_edit_request` keeps its shared
 frame — `SPIRE.md`, the header as it stands, what the user knows, "kept only if the host test compiles
-and passes" — and moves everything device-shaped into `driver_edit_request`: the seam, the register-read
+and passes" — and moves everything device-structured into `driver_edit_request`: the seam, the register-read
 paragraph, "owns its bus handle / takes no board facts / `probe()` answers whether the device is there".
 `library_edit_request` says the opposite: *pure*, the caller's facts rather than a global, no IDF type
 and no peripheral, returns false, small — and its gate paragraph is a table of inputs and expected
@@ -2588,7 +2588,7 @@ packages skipped.)
 **The question that opened it.** "Should we package `ramen.hpp` as a component?" — RAMEN being Zubax's
 single-header C++20 dataflow actor library — followed immediately by the observation that reframed it:
 *"we will hit the same problem again, not just for h files, but pieces of software repackaged as a
-component."* That is the real shape of it. What recurs is not "header-only"; it is **code whose origin
+component."* That is the real structure of it. What recurs is not "header-only"; it is **code whose origin
 is not this tree**.
 
 **Two axes, not one.** `kind` (`driver` | `library`) answers *what it is* — has it a bus. `source`
@@ -2616,8 +2616,8 @@ absolute, no climbing out of the component.
 code goes in byte-for-byte and is out of `component_scope`, so `idf_component_edit` can never rewrite
 it; `test/<name>_test.cpp` is the whole of the scope. Vendoring without a test is a copy — the test is
 what makes it a component, and the gate (host test, optional chip build) means exactly what it means
-everywhere else. The request is inverted to match: no "invariants of the shape" to keep, because the
-shape is upstream's; the code is handed over so the API can be *read* (inlined up to 64 KB, and named as
+everywhere else. The request is inverted to match: no "invariants of the structure" to keep, because the
+structure is upstream's; the code is handed over so the API can be *read* (inlined up to 64 KB, and named as
 too large rather than silently truncated past it); and the job is the cases.
 
 **`library` only, and the review of RAMEN is the reason.** The tool refuses `kind: driver` by name. The
@@ -2686,7 +2686,7 @@ somebody wants to patch upstream.
 | `vendored` | a copy of a file | our markers (`SPIRE_COMPONENT_UPSTREAM` …) | spire (upstream's path under `include/`) |
 | `linked` | a **git submodule** | **git itself** — the recorded commit | **upstream**, verbatim |
 
-**The shape: a shim we own, around a checkout we do not.** Upstream cannot carry our markers — writing
+**The structure: a shim we own, around a checkout we do not.** Upstream cannot carry our markers — writing
 `SPIRE_COMPONENT_KIND` into someone else's repository is a fork, and a fork that has to be rebased. So
 the statement of what the component *is* lives beside the code rather than inside it:
 
@@ -2722,7 +2722,7 @@ operation (init the submodule, write the shim, scaffold the test); the shim temp
 submodule detection and `.git` / `.gitmodules` skipping (a grep for `submodule`, `.gitmodules`,
 `idf_component.yml` or "component manager" finds nothing anywhere in the tree); and the row's "check for
 updates" affordance. When the first upstream with more than one file arrives, this is the entry to start
-from. The test-writing path is already the right shape: a linked component's request inlines upstream's
+from. The test-writing path is already the right structure: a linked component's request inlines upstream's
 headers up to the same budget a vendored one uses, and the scope is `test/` only.
 
 **What does not change.** RAMEN stays **`vendored`**: one header, MIT, changed rarely — and a copy that
@@ -2741,7 +2741,7 @@ framework is still a perfectly good library; what the framework removes is the *
 
 **What survives from the old rule is the part that mattered: provided, not chosen.** The scaffold emits
 the frameworks without picking one for the product, so neither the library's own `CMakeLists.txt` nor the
-build harness — the shape an application would otherwise inherit — names a framework. There is a test for
+build harness — the structure an application would otherwise inherit — names a framework. There is a test for
 exactly that (`declares_no_framework` over the harness and the project file), because it is the property
 that would rot silently.
 
@@ -2905,7 +2905,7 @@ and nobody can check it either. So the design phase's artifact is a **typed spec
 `build/application_spec.rs` is it: `parse_spec` reads what a model writes, `validate` is the six rules a
 tool can *check*, and `design_request` is what the model is asked.
 
-**The framework is decided first, derived rather than picked.** It shapes everything downstream — the
+**The framework is decided first, derived rather than picked.** It structures everything downstream — the
 `main/` template, the decomposition idiom, the prompts — and the *decomposition is the framework*, so the
 two cannot be chosen separately. The rule, as the reason rather than the vocabulary:
 
@@ -2918,7 +2918,7 @@ A stream is a **component's** job either way (a Klipper status channel and a sen
 drivers), so "streaming vs agents" is the *reason* and not the test. The model returns its choice with a
 one-line justification for a person to confirm or override, and the choice is recorded in the
 application's own `CMakeLists.txt` as `set(SPIRE_APPLICATION_FRAMEWORK actors|ramen)` — so no later reader
-has to deduce it from the shape of `main/`.
+has to deduce it from the structure of `main/`.
 
 **Three forks settled before writing it:** the framework enum stays **extensible** (adding one is a
 variant *plus* a `main/` template, a decomposition idiom and a host test — which is why an unknown
@@ -2996,7 +2996,7 @@ actor system that genuinely wants to sit beside a pipeline.
 phase now has two callers — and it is *one* implementation behind both, because a second copy of "ask
 the model, check the answer" is how the two silently drift.
 
-| caller | shape | why it exists |
+| caller | structure | why it exists |
 |---|---|---|
 | `createProject/DesignApplication` | `{ board:{chip,bsp,hal}, description, framework? }` | the **wizard**: a board and the form's answers in, a spec to review out |
 | `idf_design_application` | `chip`, `bsp`, `hal`, `description`, `framework` (flat) | the **model**, in chat: "design this application for this board" |
@@ -3113,7 +3113,7 @@ Which also made the earlier `framework` parameter redundant: the framework is a 
 so the spec is what travels now (`ScaffoldBuildConfig.application`, `PlanScaffold`, `ScaffoldProject`).
 Structural, because it is the reviewed artifact: changing the composition means designing again, not
 editing the record of what was designed. The README names it, so a reader who wonders why `main/` has the
-shape it has is one file away from the answer.
+structure it has is one file away from the answer.
 
 **What the model is given is rendered, not dumped.** `composition_block` turns the spec into the lines a
 person would read:
@@ -3134,7 +3134,7 @@ Board facts (the application's own — write them into `main/`, never into a com
 cannot tell which parts exist will re-create them — and a design that names a component the library does
 not have yet is useful *only* if the model is told to write it.
 
-**Two sources, the same shape as the framework** — and the same order: the request while planning (the
+**Two sources, the same structure as the framework** — and the same order: the request while planning (the
 tree does not exist yet), the tree afterwards. `FillProject` still carries nothing: the fill leg reads the
 spec the scaffold wrote, which is what makes a fill after a confirm work unattended.
 
@@ -3249,7 +3249,7 @@ Two details worth recording:
 `idf_library`; anything else is refused rather than read as an empty library, because a design told "this
 library has nothing" about the wrong path designs the wrong application *confidently*. The tool's flat
 `library` argument is mapped to it by the adapter that already normalizes the tool's arguments into the
-request's shape.
+request's structure.
 
 **Verified.** The request: the no-library wording, and with facts — the path, each component with its kind
 (including "no kind stated"), the `existing` instruction, and the library's hints. `library_facts`: a
@@ -3293,7 +3293,7 @@ and the filesystem it writes through, as `ffi.rs` does.
    for parameters under `arguments`/`parameters` rather than beside the type. All eight steps of a
    perfectly good plan were discarded, and the error read "the model produced a truncated/unusable plan".
    Fixed: `type` is accepted, the step object is its own parameters when there is no wrapper, and the fill
-   prompt now shows the shape instead of hoping for it.
+   prompt now shows the structure instead of hoping for it.
 2. **The fill model copied the library's components into `main/`** instead of using them — the same driver
    written twice, free to disagree. The prompt listed the components but never said they were already on
    the include path, which is what makes "use them" actionable. `composition_block` now says
@@ -3321,7 +3321,7 @@ The library gained exactly those three components as typed stubs; the applicatio
 where a component can never see them, and the composition wired in `app_main` with `spire::Scheduler`.
 
 **Verified.** The live run passes end to end; the new parse case is a unit test
-(`parse_fill_steps_handles_the_flat_type_shape`); the product-file/fill-root fix is pinned in the
+(`parse_fill_steps_handles_the_flat_type_structure`); the product-file/fill-root fix is pinned in the
 scaffold's own test; the include-path instruction is pinned in the composition test; and the suite is
 green with `cargo fmt -p spire-code --check` clean.
 
@@ -3449,9 +3449,9 @@ written down. `pm25-meter.bin` is 171 KB, and the last live run reports *no comp
 
 1. **A stub is a boundary, not an API.** `RollingAverage has no member named 'push'`, and a `uint8_t`
    address passed where a `BusHandle` is wanted. A component the design marks `stub` has a header that is
-   a shape and a `TODO` — nothing callable — so the composition must leave its calls open instead of
+   a structure and a `TODO` — nothing callable — so the composition must leave its calls open instead of
    inventing them. `composition_block` now says so, names which components those are, and states the
-   shape that compiles: a `// TODO:` where the call belongs, with the rest of the unit real.
+   structure that compiles: a `// TODO:` where the call belongs, with the rest of the unit real.
 2. **A `TODO` may not stand where a value was needed.** The next run followed that rule too literally:
    `sps30::Sps30 sps30{/* TODO: sps30 bus handle */};` — an empty brace list where an argument belongs,
    which does not compile either. The rule now says what to do instead: declare a zero-initialised value
@@ -3555,7 +3555,7 @@ dashboard, where the app's reviewed fix flow (`FixErrorsSheet`, on the same `fix
 split is deliberate and it is the app's own convention: an automatic repair is for the loop's generated
 code, and a person's own edits go through a review.
 
-**One wire shape, not two.** `fillProject` and `repairProject` now share `scaffoldSpecJSON` — the
+**One wire structure, not two.** `fillProject` and `repairProject` now share `scaffoldSpecJSON` — the
 `ScaffoldSpec` as the Rust side reads it (snake_case keys, a `content` on every file). Two hand-built copies
 of that dictionary was one edit away from two different contracts with the same guard.
 
@@ -3579,7 +3579,7 @@ bad retrieval*):
   implementations (`esp-dl/dl/base/dl_base_*.hpp`, `esp-dl/vision/{detect,classification,recognition,image}/`,
   `esp-dl/fbs_loader/`), so the header is what a caller includes and the `.cpp` beside it is the one
   neighbour not worth retrieving;
-* **how it is driven**, `examples/*/main/app_main.cpp` — the only place the call shape is written down:
+* **how it is driven**, `examples/*/main/app_main.cpp` — the only place the call structure is written down:
   load a model, configure the detector, run it on a frame, read the boxes. The example's `README.md` says
   which model and which chip it is for;
 * **the catalogue**, `models/README.md` and the `.md` under it — which prebuilt models exist and what each
@@ -3639,7 +3639,7 @@ newer one, and no amount of retrieval prevents that.
    what they saw. That resolution is a pure function (`resolve`) precisely so those two paths are testable
    without a network.
 
-**Verified.** Three tests offline (the payload shape, the resolution refusals, and that a missing argument
+**Verified.** Three tests offline (the payload structure, the resolution refusals, and that a missing argument
 is refused before any network call), one **live gate** — run, not merely written:
 `cargo test -p spire-code --lib build::registry -- --ignored` answered the real registry in 3.3 s, found
 `espressif/esp_lcd_st7701` with its targets and description, described 3 of its 30 versions, and resolved
@@ -3693,7 +3693,7 @@ and `-- <command>` runs anything in it.
 **Verified, including the part that matters.** `--check` resolves v5.5.5 through the synthesised path with
 the shim and finds `xtensa-esp32s3-elf-gcc`. Then a **real build of the loop's own application**:
 `run-with-idf.sh -- idf.py build` in `/tmp/spire-app-one/pm25-meter` ended `Project build complete. To
-flash, run: …`. That is the same command, by name, in the same shape of environment the app will have.
+flash, run: …`. That is the same command, by name, in the same structure of environment the app will have.
 
 **And the failure now says so.** The one environmental failure has a documented fix, which is useless if it
 reads like twenty lines of shell output ending in a `cmake` error, so `BuildEnvironmentHint` recognises a
@@ -3796,13 +3796,13 @@ passed validation (`with_the_callers_board`), and the design request says so in 
 above is **given**: echo it in `board` exactly. Substituting a different BSP or abstraction is not a design
 choice". The answer's decomposition is still the answer's.
 
-**A build whose output names no `error:` line answered in a shape the caller could not decode.**
+**A build whose output names no `error:` line answered in a structure the caller could not decode.**
 `createProject/RepairFromBuild`'s early return — "there is nothing to repair" — answered
 `{steps, diagnostics, note}`, while the far end decodes a repair as `{steps, diagnostics, refused,
 unrepaired, next}`. So a build that produced only warnings became *"the repair could not run: Key 'refused'
 not found"*, and that took the whole build→repair→rebuild verify down with it: the failure read like a
 broken application and was a missing JSON key. Both answers are built by one function now,
-`CoordinatorActor::repair_reply`, so the shape cannot drift again — and the "nothing to repair" reply keeps
+`CoordinatorActor::repair_reply`, so the structure cannot drift again — and the "nothing to repair" reply keeps
 `next`, which is where the reason belongs.
 
 **And the fill wrote a flat application.** This is the one the report was about. Everything the model needed
@@ -3835,7 +3835,7 @@ Three changes, then, and none of them is a prompt alone:
 **Verified.** The board pin is pinned twice — at the unit level (`design_application` given an answer whose
 board is `m5stack/cores3` returns the caller's `m5stack_core_s3`, with the answer's eight units intact) and
 end to end through the real actor against a fake model (`design_application_llm_tests`: the model cannot
-change the board it was given). The repair shape is pinned on **both sides of the wire**: `actor_tests` sends
+change the board it was given). The repair structure is pinned on **both sides of the wire**: `actor_tests` sends
 `createProject/RepairFromBuild` a warning-only log through the real coordinator and asserts all five keys,
 and the Swift side decodes the empty repair (`anEmptyRepairDecodes`; 27 UI tests). `composition_gaps` has its
 own test — a flat `main/` (a poll loop plus `class Sps30`) reports the framework and the re-declared
@@ -3927,8 +3927,8 @@ cause, and it is a single dropped field.
 block, the reviewed composition, the composition rules and the library's headers only when
 `spec.structure == ProjectStructure::IdfApplication`; with anything else the prompt is the goal, the structural
 contract and the generic RULES. `ScaffoldSpec.structure` carries `#[serde(default)]`, so a spec that arrives
-**without** it deserializes as `native` — and the wizard's `scaffoldSpecJSON`, hand-built because the wire shape
-is not the Swift shape, listed five keys and not six. It had never sent `structure`.
+**without** it deserializes as `native` — and the wizard's `scaffoldSpecJSON`, hand-built because the wire structure
+is not the Swift structure, listed five keys and not six. It had never sent `structure`.
 
 So the two live runs that asked for `actors` were handed a prompt with **no framework, no composition, no
 composition rules and no API** — 2976 characters against the design request's ~13,800 — and the model did
@@ -4010,7 +4010,7 @@ it, and every defect in `main/` stayed invisible behind "nothing to repair".
 
 **Verified.** `a_board_whose_names_are_not_names_is_refused` pins both directions: a comma, a space, a trailing
 slash, an empty half and a malformed chip are each refused by name, while `m5stack_core_s3` and
-`espressif/m5stack_core_s3` are both accepted — and `m5stack/cores3` is accepted too, because shape is not
+`espressif/m5stack_core_s3` are both accepted — and `m5stack/cores3` is accepted too, because structure is not
 existence. The fill-prompt test asserts the stub rule reaches the prompt. The app is rebuilt and relaunched.
 
 ## The board is *chosen* now, not typed (2026-09-29)
@@ -4115,12 +4115,12 @@ device* — `sht3x`, whose commands are `0x2400` to measure and `0xE000` to fetc
 `0xF3`/`0xF5` and its bare read — with a score high enough to look like an answer. Depth fails the same
 way: even for a device the library *does* carry, the bytes live in `components/*/*.c`, which the
 `esp-idf-lib` manifest excludes on purpose (one driver's bit-twiddling ranked beside another's is the
-near-miss the model would then have to sort out), and the header that *is* ingested gives the API shape
+near-miss the model would then have to sort out), and the header that *is* ingested gives the API structure
 and the family, never the bytes.
 
 **So the corpus is documents, not code**: one file per part number, named for it
 (`resources/device-facts/sht20.md`), and asked for by it. A document carries the commands, the framing,
-the reply shape, the checksum, what a bad reply looks like — and **its provenance**. `sht20.md` says it is
+the reply structure, the checksum, what a bad reply looks like — and **its provenance**. `sht20.md` says it is
 derived from `esp-idf-lib`'s `si7021.c` (BSD-3) and is "an implementation, not the datasheet", with a file
 and line for every claim. A fact with a source can be checked; a fact without one is indistinguishable
 from a guess, which is the one thing a protocol cannot be built on.
@@ -4152,14 +4152,14 @@ coordinator asks them in sequence and returns a `ComponentReference` — the mar
 answered, because the failure this exists for was silent, so "the facts answered and the precedents did
 not" has to be a different report from "neither did". Each section is introduced by a `ReferenceRole`
 heading — "The device's own protocol, from the device-facts corpus" against "Somebody else's driver for
-a comparable device — the shape, not the commands" — and a section that came back empty leaves **no
+a comparable device — the structure, not the commands" — and a section that came back empty leaves **no
 trace**: a heading with nothing under it does not read as "unavailable", it reads as "the facts are:
 nothing", which is how a driver gets written from a label. A UI-selected corpus (`domain`) still replaces
 the pair with that one corpus, and the query follows the corpus — `device-facts` is asked by part number,
 anything else in prose.
 
 **The prompt has to say which is which, and headings alone are not enough.** The reference block now tells
-the model that the facts section is where the bytes come from and the precedent gives the shape, that a
+the model that the facts section is where the bytes come from and the precedent gives the structure, that a
 comparable part's command word "looks right and is wrong", and what to do when only a precedent came
 back: write no command word, no register address and no checksum, and say which fact was missing. That is
 the same rule the user's silence already carried, applied to the case where retrieval *did* return
@@ -4258,7 +4258,7 @@ simply never appear, which is the exact silence being removed: the key is `desig
 not `null` when there is nothing to say, and a payload from a core older than the field decodes as
 `None`. `idf_projects::tests::a_scaffold_resolves_the_design_the_tree_carries` keeps the two answers
 apart — the tree's spec *and* a report when the tree carries a composition, the caller's and `None`
-when it carries none. `project_creation::tests::a_scaffold_leaves_an_authored_composition_alone_and_states_the_record_from_it` asserts it through the real write: the `REQUIRES` line comes from the tree's composition **and** the spec the wizard reads carries the sentence naming that file. Swift's `aScaffoldReportDecodesAndReEncodes` decodes the reported shape and the quiet one (no key at all) and re-encodes both, because the round trip a fill makes must not turn a warning into a `null` or a `null` into a warning. Suites green: `cargo test -p spire-code` and `swift test` (34 tests).
+when it carries none. `project_creation::tests::a_scaffold_leaves_an_authored_composition_alone_and_states_the_record_from_it` asserts it through the real write: the `REQUIRES` line comes from the tree's composition **and** the spec the wizard reads carries the sentence naming that file. Swift's `aScaffoldReportDecodesAndReEncodes` decodes the reported structure and the quiet one (no key at all) and re-encodes both, because the round trip a fill makes must not turn a warning into a `null` or a `null` into a warning. Suites green: `cargo test -p spire-code` and `swift test` (34 tests).
 
 ## The ESP-IDF environment is the app's to test and fix (2026-10-01)
 
@@ -4366,7 +4366,7 @@ It printed `would add: true` (so this process had no environment and the module 
 `~/.espressif/python_env/idf5.5_py3.14_env/bin/python ~/.espressif/esp-idf/v5.5.5/tools/idf.py build`,
 and finished `[1074/1074] … Generated build/spire_env_probe.bin · Project build complete` in 141.75s.
 That is the claim, measured rather than argued: a chip build works from a plain `open`. The unit tests
-around it pin the shape — the venv's python and `tools/idf.py` named, `IDF_TARGET` stated exactly once,
+around it pin the structure — the venv's python and `tools/idf.py` named, `IDF_TARGET` stated exactly once,
 the plan's entries winning the merge, an install with no venv still stating its environment while falling
 back to `idf.py` by name, and `None` leaving the spec byte-for-byte what it always was.
 
@@ -4393,7 +4393,7 @@ architecture — which framework, which library components, which fake FreeRTOS,
 `CMakeLists.txt` and its `test/CMakeLists.txt` are **the tool's** (`structural`), while the class, the
 source and the cases are the **fill's**, as stubs: an actor is declared `spire::Actor<messages::Tick>` for
 the message the design named, a stage declares `in_<value>`/`out_<value>` ports per edge, and both
-**compile as they stand**. That is the shape `add_component` already gave a driver and a library, so a
+**compile as they stand**. That is the structure `add_component` already gave a driver and a library, so a
 person who can read `components/sps30/` can read `components/sampler/` — and an actor's host test links the
 library's scheduler, its FreeRTOS fake and every wrapped component's fake bus, because a unit that holds a
 driver is testable only if that device is scripted the way the component's own test scripts it. Each
@@ -4442,7 +4442,7 @@ be asking. The memory graph is the single source of truth for everything else in
 was the one thing in it that was not in it.
 
 **So the composition decomposes into the graph, and rebuilds out of it, exactly.** `composition_graph` holds
-the shape: one `anchor` (name == the project) carrying the framework and the justification, one node per
+the structure: one `anchor` (name == the project) carrying the framework and the justification, one node per
 board, board fact, component, actor, stage and message, and one `Custom` relationship per edge — `HAS_BOARD`,
 `HAS_BOARD_FACT`, `HAS_UNIT`, `HAS_MESSAGE`, `USES`, `SENDS_TO`, `WIRED_TO`. The anchor also carries a
 rendered `composition.spire` as a *review copy*: the file projection of the graph, kept for a reader who
@@ -4508,7 +4508,7 @@ door for it. A design that *did* change is decided again and the record says so:
 survives and the link keeps pointing at it, with the next version and the new door; the relationship itself
 is append-only, which is the store's documented behaviour and why a reader dedupes.
 
-**Verified, by running it.** 14 pure tests in `composition_graph` (the PM2.5 shape and the round trip, the
+**Verified, by running it.** 14 pure tests in `composition_graph` (the PM2.5 structure and the round trip, the
 ramen one too, facets and unit annotations surviving it, the anchor requirement, the record attaching
 without disturbing the composition, every door round-tripping through its node, the fingerprint's
 order-exactness and framework-sensitivity, ratify/stale, absent ≠ stale, a broken record refused — and one
@@ -4528,7 +4528,7 @@ wizard that hands the door back.
 caller: no pass reports that the composition a tree carries is not the one that was decided, and no screen
 says so. The natural next one is a pass that reads a tree it did not write — `createProject/VerifyApplication`
 already resolves the design in force through `application_for_pass`, so it is the argument in the right
-shape — but what such a warning should *say*, and whether it should gate anything, is a design question
+structure — but what such a warning should *say*, and whether it should gate anything, is a design question
 rather than a wiring one, and a warning nobody can act on is worse than none. Equally open: **nothing
 re-stores the graph when `composition.spire` is edited outside a scaffold.** The graph's composition can lag
 the file until the next write leg touches it, and the file-side rule that keeps `SPIRE.application.json` in
@@ -4549,7 +4549,7 @@ system runs rather than something a person wrote.
 
 **The entry above ended with `load_design_freshness` having no caller.** This round gives it one, and it is
 the caller that entry predicted — `createProject/VerifyApplication`, the pass that runs against a tree it
-did *not* write — in the shape it needs: the freshness of **the design the pass just checked**, answered
+did *not* write — in the structure it needs: the freshness of **the design the pass just checked**, answered
 *beside* the gaps rather than in them.
 
 **The reader is the whole of it; no screen shows it yet, and that is deliberate.** What the entry above left
@@ -4576,8 +4576,8 @@ file a person might be editing while the pass runs. What is new is `freshness` b
 the split is the point. `ok` is about the tree and it asks the caller to do something; a stale or absent
 decision is a fact about the project's history. **A stale design is not a broken tree** — editing the
 composition is the supported way to change a design — so nothing in the graph may move `ok`, and the pure
-shape that composes the answer (`verify_application_answer`) is where that is *stated* rather than trusted:
-one function, one shape, the two questions sealed apart, and a test that pins `ok: true` with a stale
+structure that composes the answer (`verify_application_answer`) is where that is *stated* rather than trusted:
+one function, one structure, the two questions sealed apart, and a test that pins `ok: true` with a stale
 decision under it.
 
 **`unknown` is a fourth state, and it belongs to the reader rather than to `DesignFreshness`.** A record
@@ -4606,7 +4606,7 @@ coincide, which is why it stays.
 It also **declines** things the writers do rather than guessing one of them: a root with no name at all
 (`"."`, `"/"`) and no field gets an `unknown`, not an invented `my_project`/`spire-app`; and a scaffold called
 with no `projectName` files its record under the *empty* name (`mem_name("", …)` → `::spire.design_record`),
-which no reader would ever reconstruct. What remains open is the shape of that same gap one step out: nothing
+which no reader would ever reconstruct. What remains open is the structure of that same gap one step out: nothing
 in the graph records *which* name a tree's decision sits under, so a caller that scaffolds under one name and
 verifies without stating it still reads `absent` rather than `unknown`. The graph's name-keyed design is the
 reason (there is no path→project index to consult — see the entry above on what a reader can and cannot
@@ -4614,7 +4614,7 @@ derive), and the fix is the one applied here: the caller that wrote the decision
 key back.
 
 **Verified, by running it.** `cargo test -p spire-code --lib` green — **494 tests, 0 failures, 3 of them new**:
-the hand-edit pair in `composition_persist` (which is where the two loaders are told apart), the answer's shape
+the hand-edit pair in `composition_persist` (which is where the two loaders are told apart), the answer's structure
 in `verify_application_tests`, and the lookup key beside it
 (`the_name_a_decision_is_looked_up_by_is_the_callers_when_it_states_one` — the caller's name trimmed and taking
 precedence, an empty field treated as nothing said, the root's name as the fallback through a `resolve_project_root`
@@ -4687,7 +4687,7 @@ cheerfully stores, and the rule lives in the store, so only a store can enforce 
 that: `system_flow_tests.rs` spawns the real `MemoryGraphActor` and routes `createProject/Scaffold` for an
 `idf_application` with a spec in hand — the call that reaches `store_accepted_design` and so
 `store_composition_graph` — and it passed, because everything it asserted afterwards was about the tree: the
-manifest, the components on disk, the flow's answer. That is not a hole in that test, it is the shape of the
+manifest, the components on disk, the flow's answer. That is not a hole in that test, it is the structure of the
 write: `store_accepted_design` logs and returns rather than failing the request, so a scaffold that leaves no
 *record* of its decision still answers `200`, and nothing had asked the graph what it received. The assertion
 that caught it is kept exactly as the regression guard rather than folded away — `store_composition_graph(…)
@@ -4707,7 +4707,7 @@ round trip is unchanged: arrays and objects still go in as canonical JSON string
 `Some(record)` for the project — the two writes that had always failed. The new end-to-end test passes, and
 `cargo test -p spire-code --all-targets` is green with it: **648 passed, 0 failed** across all 18 test targets
 (the 494 lib tests unchanged, 7 ignored as before), `cargo fmt --check` clean, clippy reporting no warnings in
-anything new or touched. Nothing moved on the Swift side: the prefix is server-side and the wire shape is
+anything new or touched. Nothing moved on the Swift side: the prefix is server-side and the wire structure is
 untouched.
 
 **Still open.** Two things this round did not do. The general fix belongs in the writer rather than the caller:
@@ -4727,7 +4727,7 @@ array properties, `wiring` above all) and leaves the spec writer's to a test tha
 off it — and with the round trip still untested, on the reasoning that a reader that bypassed `decode_props`
 would see JSON text where it expects a list. The assertion was added to the same end-to-end test
 (`load_composition_graph(&graph_tx, filed_name)` against the spec that was stored) and it failed **on the
-edges, not the properties**: the composition read back as a shape — every node present, 16 of them — and as a
+edges, not the properties**: the composition read back as a structure — every node present, 16 of them — and as a
 design with no units in it (`ApplicationSpec { units: [], .. }`, so no wiring and no board facts either, since
 both hang off units).
 
@@ -4786,7 +4786,7 @@ relation}` on every edge it extracts, and the RAG knowledge store's own tests ar
 them back. The handler built its stored property list from uuid, type, timestamp and weight alone and **never
 read `rel.properties`**; the two sibling writers did exactly the same (`StreamOp::CreateRelationship` and
 `StreamOp::MergeRelationship`, the streaming path spire-code's spec and composition writers go through), so this
-is one shape repeated three times rather than one slip.
+is one structure repeated three times rather than one slip.
 
 **Why the field looked honoured.** `graph_edge_from_props` reads *every* non-metadata key back into
 `GraphEdge.properties`, and the write replies `GraphEdge { properties: HashMap::new(), .. }` — a reply that neither
@@ -4895,7 +4895,7 @@ What the step pins down, and why:
 Deferred, recorded so the next slice is a plan rather than a rediscovery:
 
 - **Door 2, the seeded LLM proposal** — `design_application` seeded with the fixed resource list, the
-  same parse/repair loop. The door lives beside the manual editor; the manual editor is the shape the
+  same parse/repair loop. The door lives beside the manual editor; the manual editor is the structure the
   proposal has to produce.
 - **The template grouper** — a deterministic `propose_units(resources)` that groups the chosen resources
   into candidate actors for the person to edit.
@@ -4927,7 +4927,7 @@ What changed, layer by layer:
   free under the file's own "open on vocabulary" rule. Without it the first multi-role example is refused,
   which is exactly the intended discipline: a new name is a *line*, and its absence makes a typo.
 - **`capability_vocabulary.rs`** — `devices()` normalizes `role: a` (sugar) and `roles: [a, b]` to one
-  `roles: [...]` shape; `unknown_device_roles()` checks **per role**; `seeder_input()` emits `roles` and
+  `roles: [...]` structure; `unknown_device_roles()` checks **per role**; `seeder_input()` emits `roles` and
   names **each** capability, keeping the known roles of a partly-bad device and refusing only the bad name
   (per-name, like a board's `realized:`), so a multi-role part loses one typo rather than the whole part.
 - **`memory_graph.rs`** — the seeder writes **one `role` edge per role**, so a multi-role part is one
@@ -4961,7 +4961,7 @@ the external add-on case is exactly this deferred merge, not Phase 0.
 
 **The gap it closes.** The board-and-resources flow opened on a **board**, so the first thing a person
 decided was hardware — before saying what the application was for. The description was nowhere, and the
-framework (which shapes everything downstream) was therefore never derived from anything: the flow simply
+framework (which structures everything downstream) was therefore never derived from anything: the flow simply
 composed `actors`.
 
 The flow now opens on a **description**, read by the model into a **design brief**. Four steps instead of
@@ -4977,14 +4977,14 @@ three, with the brief prepended:
 person confirms by choosing a board. That is deliberate: the person is mid-design, and the rule the core
 enforces is the *spec's*, not the brief's.
 
-What it refuses to do is the point of its shape. A brief **never names a board, a resource, a driver or a
+What it refuses to do is the point of its structure. A brief **never names a board, a resource, a driver or a
 wiring edge** — those are steps 2–4's to decide, and a brief that guessed them would be a decomposition
 nobody asked for. So there is no board in the request at all: `createProject/BriefApplication` takes one
 parameter, `description`.
 
 **The seam.** A new coordinator method and a sibling of the design phase, not a mode of it:
 
-| caller | shape | why it exists |
+| caller | structure | why it exists |
 |---|---|---|
 | Rust `DesignBrief` | `summary`, `framework?`, `requires`, `suggests`, `gaps` | the answer a brief is |
 | `createProject/BriefApplication` | `{ description }` → `{ brief }` | the flow's first step |
@@ -5080,11 +5080,11 @@ be a claim about the reading rather than something the person can act on.
 
 **The seam.**
 
-| caller | shape | why it exists |
+| caller | structure | why it exists |
 |---|---|---|
 | Rust `DesignBrief` | `summary`, `framework?`, `requires`, `suggests`, `points`, `forks` | the answer a brief is |
 | `BRIEF_POINTS` / `brief_points_for_prompt` | the six ids and their questions, rendered into the request | the prompt, the check and the screen are one list |
-| `validate_brief` | known paths, the six ids once each, the fork's shape | the things a person cannot see on screen |
+| `validate_brief` | known paths, the six ids once each, the fork's structure | the things a person cannot see on screen |
 | Swift `DesignBrief` / `BriefPoint` | the mirror, plus the six ids the card iterates | six rows, always |
 | `BoardResourceFlowState.resolvedBrief` / `toggleFork` | the model's brief + the person's picks | what the later steps read |
 
@@ -5175,7 +5175,7 @@ unwritten, as it means elsewhere in this file):
 the table cleanly: a *driver* is one chip, board-neutral, driven through the three-call bus seam and
 testable against a fake, written only for a part the library wants to own.
 
-- **Write, as drivers.** The parts whose shape is the one already written: the I²C `BMM150` and
+- **Write, as drivers.** The parts whose structure is the one already written: the I²C `BMM150` and
   `LTR553` (CoreS3), `MPU6886`, `AXP192` and `INA3221` (Station), and the single-wire addressable LEDs
   (`WS2812` on the Atom, `SK6812` on the Station). Each is a register or packet protocol with a fake
   bus's worth of surface, exactly like `sht20` and `bm8563`.
@@ -5189,7 +5189,7 @@ testable against a fake, written only for a part the library wants to own.
 - **Not a driver at all.** The microSD is ESP-IDF's own `sdspi`/`sdmmc`, and `nvram` is a runtime, not
   a part on a wire.
 
-**Next in line.** The `BMI270` landed first of the eight, in the shape §11 predicts: `probe` against its
+**Next in line.** The `BMI270` landed first of the eight, in the structure §11 predicts: `probe` against its
 chip ID, a `read` of the six axes, and a fake bus. Its one decision of its own is the one this list is
 about — the full scale is a *setting*, so it reads the range registers rather than trusting the reset
 default, and refuses to read at all rather than scale by a range it does not know. It is also where the
@@ -5203,4 +5203,24 @@ and why this list is kept per-part rather than per-capability.
 
 Command words and identity registers are the datasheets'; the buses and addresses are the boards'
 `devices:` blocks and are not restated here.
+
+## 14. The `shape_output` wire key still carries the retired word (`spire-esp32`)
+
+The vocabulary sweep that replaced the old geometry noun with *structure* stopped at the process
+boundary. `coordinator.rs` still declares `failed_shape_output`, reads it back through
+`Backend::failed_shape_output()`, and emits it under the JSON key `"shape_output"` beside
+`build_output` and `test_output` — three names a host decodes by spelling, so changing one is
+a change to the wire rather than to a comment.
+
+**Why it was left.** The key names a *refusal*, not a capability: nothing in
+`capabilities.yaml`, the app model or the fill pipeline reads it, no test asserts it, and the
+in-repo Swift bridge does not mention it at all. So it is a rename with a compatibility
+question — a host built before the rename would lose the refusal's own words, and the retry is
+re-asked *with* those words — rather than the comment-level change the rest of the sweep was.
+
+**The change.** Rename the field to `failed_structure_output` and the key to
+`"structure_output"` in one pass over the coordinator, decode **both** keys on the host for one
+release (the new one preferred, the old one a fallback), and drop `"shape_output"` once the
+host that reads it has shipped. `docs/small-model-fill-plan.md` names the field in prose and
+follows the code.
 

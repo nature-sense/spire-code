@@ -436,7 +436,7 @@ fn render_screens_swift(g: &SpecGraph) -> Result<String, String> {
 /// Deterministic skeleton files generated from a spec **graph**, written under
 /// the SpireApp fill roots. Every generator reads only its slice of the graph
 /// (types, actors/handlers, HANDLED_BY routing, methods, screens+layout) —
-/// the same shape the actor layer will persist in Stage 4.
+/// the same structure the actor layer will persist in Stage 4.
 pub fn generated_files_from_graph(
     g: &SpecGraph,
     project_name: &str,

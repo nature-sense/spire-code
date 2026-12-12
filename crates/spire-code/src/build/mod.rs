@@ -201,7 +201,7 @@ pub enum BuildModuleMessage {
         project_name: String,
         goal: String,
         platforms: Vec<String>,
-        /// Structural shape (Native / SingleSource / Hal). `Hal` emits the
+        /// Structure (Native / SingleSource / Hal). `Hal` emits the
         /// `hal/` container scaffold; other modules/toolchains ignore it.
         structure: spire_core::build_types::ProjectStructure,
         /// True when the project is embedded (cross-compiled targets only).
@@ -288,7 +288,7 @@ pub struct ScaffoldOutput {
     /// Meson `platform_deps`). Never written directly.
     #[serde(default)]
     pub dependency_sections: Vec<String>,
-    /// Structural shape the scaffold was emitted for (Native / SingleSource /
+    /// Structure the scaffold was emitted for (Native / SingleSource /
     /// Hal). Consumers use it to set fill expectations and preview labels.
     #[serde(default, skip_serializing_if = "is_native_structure")]
     pub structure: spire_core::build_types::ProjectStructure,

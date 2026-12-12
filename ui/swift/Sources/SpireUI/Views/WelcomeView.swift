@@ -4,7 +4,7 @@ import AppKit
 /// The welcome screen — **one pane**, beside the icon bar.
 ///
 /// Open on the left, new on the right. The project types are a flat list rather than a wizard: the
-/// shape of a project is one of a handful of things, and a tree of questions to arrive at one of them
+/// structure of a project is one of a handful of things, and a tree of questions to arrive at one of them
 /// is a tree of questions to get past.
 ///
 /// The icon bar stays. It is the application's own navigation, and nothing here is about a project —
@@ -60,7 +60,7 @@ struct WelcomeView: View {
                 SectionHeading(" ")
                 openButton
             }
-            // The list is a named section too, so the left column has the same shape as the right —
+            // The list is a named section too, so the left column has the same structure as the right —
             // heading, then sub-headings over their cards — rather than a button with a loose tail.
             VStack(alignment: .leading, spacing: ProjectListMetrics.groupSpacing) {
                 SectionHeading("Recently Opened Projects")

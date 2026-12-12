@@ -1,7 +1,7 @@
 # Embedded wisdom corpus: **esp-idf-hal** — the Rust API a generated backend
 # writes against. Its doc comments *are* the API reference (docs.rs renders the
 # same source), and its `examples/` are real, compiling usage of every
-# peripheral, which is exactly what a model needs to get a call shape right.
+# peripheral, which is exactly what a model needs to get a call structure right.
 #
 # Ingested as code: the chunks are source, so a retrieval for "toggle an output
 # pin" returns the `PinDriver` impls and the example that drives one, not prose

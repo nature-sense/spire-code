@@ -4,7 +4,7 @@
 //! Regression tests for multi-config-per-directory analysis routing.
 //!
 //! A directory can legitimately hold SEVERAL build configs — the SpireApp
-//! shape puts a Cargo workspace root (`Cargo.toml`) AND a `Makefile` in the
+//! structure puts a Cargo workspace root (`Cargo.toml`) AND a `Makefile` in the
 //! same directory, plus a SwiftPM app under `ui/swift`. The analyzer must
 //! analyze EACH discovered config file (not re-detect one arbitrary config
 //! per directory), so the Rust workspace, the Make wrapper and the Swift app

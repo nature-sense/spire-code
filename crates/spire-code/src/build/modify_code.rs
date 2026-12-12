@@ -7,7 +7,7 @@
 //! compiler diagnostics and the HAL cascade by a drift report, this one's prompt is
 //! the user's: "make the sampler emit 200 Hz", "rename this flag", "add a timeout".
 //!
-//! The shape is:
+//! The structure is:
 //!
 //! 1. one **plan** call — the model reads the prompt and the files in `scope` and
 //!    returns a complete rewrite per file;

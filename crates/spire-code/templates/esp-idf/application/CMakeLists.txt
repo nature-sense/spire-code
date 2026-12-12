@@ -5,7 +5,7 @@
 #
 # This is where a product lives: `main/` holds the components it uses, the loops it starts, and the
 # board facts (pins, bus, addresses) that wire them together. None of that is written yet — an
-# application is scaffolded blank, because the shape of it belongs to the library it is built
+# application is scaffolded blank, because the structure of it belongs to the library it is built
 # against, and that library says how it is meant to be used in its hints.
 
 cmake_minimum_required(VERSION 3.16)

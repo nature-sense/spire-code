@@ -7,7 +7,7 @@ import AppKit
 /// It is **not** a `.sheet`: this pane already carries a sheet of its own, and SwiftUI honours only one
 /// sheet per view — a second one attached to the same view is silently dropped, which is why an opening
 /// that presented it as a sheet did nothing. A viewer of the whole design is a read-only document beside
-/// the work (like the HAL viewers), so a floating window is the honest shape for it anyway.
+/// the work (like the HAL viewers), so a floating window is the honest structure for it anyway.
 enum CompositionViewerPortal {
     private static var windows: [NSWindow] = []
 

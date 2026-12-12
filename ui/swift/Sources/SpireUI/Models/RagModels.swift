@@ -140,5 +140,5 @@ struct RagIngestReport: Codable, Hashable {
     }
 }
 
-/// Legacy alias: number of chunks stored (kept for callers of the old shape).
+/// Legacy alias: number of chunks stored (kept for callers of the old structure).
 typealias RagIngestResult = UInt32

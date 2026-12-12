@@ -3,10 +3,10 @@
 
 //! The on-device actor system.
 //!
-//! Deliberately the *same shape* as the host's `spire_actor::Actor` — an associated
+//! Deliberately the *same structure* as the host's `spire_actor::Actor` — an associated
 //! `Message` type and a `handle` that consumes one — with one difference that belongs to
 //! the runtime rather than the design: the host's `handle` is `async` and runs on a tokio
-//! task, while this one is synchronous and runs on a **FreeRTOS task**. Keeping the shape
+//! task, while this one is synchronous and runs on a **FreeRTOS task**. Keeping the structure
 //! identical is the point: an engineer (or a model) that can read one can read the other,
 //! and the generation tooling can treat both alike.
 //!

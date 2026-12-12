@@ -1,11 +1,11 @@
-//! Minimal SpireApp core reference (the filled shape): a tiny actor behind the
+//! Minimal SpireApp core reference (the filled structure): a tiny actor behind the
 //! `spire_send_json` FFI, using spire-actor + spire-core.
 #![allow(dead_code)]
 
 use std::ffi::{CStr, CString};
 
 // A long-lived child actor (spire-actor pattern): owns one concern, answers
-// JSON-shaped messages, spawned once at startup.
+// JSON-structured messages, spawned once at startup.
 struct GreeterActor {
     greeted: usize,
 }

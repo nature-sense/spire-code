@@ -12,11 +12,11 @@
 #   * **Depth.** Even for a device the library *does* carry, the protocol bytes live in
 #     `components/*/*.c` — which the `esp-idf-lib` manifest excludes on purpose, and rightly: it
 #     would put one driver's bit-twiddling beside another's as the near-miss the model has to
-#     rank. The header that is ingested gives the API shape and the family, never the bytes.
+#     rank. The header that is ingested gives the API structure and the family, never the bytes.
 #
 # So this corpus is **documents about parts and boards**, not code: one file per part number (or
 # board name), named for it (`sht20.md`, `cores3.md`), and asked for by it. The seam below asks this
-# corpus for the bytes and `esp-idf-lib` for the shape, and labels which section is which.
+# corpus for the bytes and `esp-idf-lib` for the structure, and labels which section is which.
 #
 # Two documents, and deliberately close: `sht20.md` and `sht30.md` are the same family, both measuring
 # without clock stretching, with the same CRC polynomial — and they disagree about the address, the

@@ -250,7 +250,7 @@ fn platform_meson_has_legacy_hal(plat_meson: &Path) -> bool {
 /// `<plat>_hal_sources = files('hal/...')` wiring to the canonical centralized
 /// `hal_impl_<plat>_sources` variable (declared in `hal/meson.build`).
 ///
-/// Handles the two ai-traps shapes:
+/// Handles the two ai-traps structures:
 /// - `<var> = files('hal/a.cpp', ...)` and `<var> += files('hal/a.cpp', ...)`
 /// - the rpi5-style `foreach s : ['hal/...'] … <var> += files(s) … endforeach`
 ///
@@ -348,7 +348,7 @@ fn has_stale_platform_hal_refs(root: &Path) -> bool {
     false
 }
 
-/// Reuse the same source-list variable shape `hal_add_target` generates:
+/// Reuse the same source-list variable structure `hal_add_target` generates:
 /// `hal_impl_<plat>_sources = files('implementations/<plat>/<file>', ...)`.
 pub fn hal_meson_var_section(platform: &str, impl_files: &[String]) -> String {
     let quoted: Vec<String> = impl_files

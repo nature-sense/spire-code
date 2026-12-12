@@ -244,7 +244,7 @@ struct ActorAssignmentState: Equatable {
 
     // MARK: - What the rules require of an id
 
-    /// A **lower_snake** identifier — the shape a unit id has, since it becomes a component directory
+    /// A **lower_snake** identifier — the structure a unit id has, since it becomes a component directory
     /// or a class name. Stricter than the Rust reader's own check on purpose: this side only has to
     /// *accept* what it can generate, so a bare `lower_snake` is the whole vocabulary it offers.
     static func isIdentifier(_ text: String) -> Bool {

@@ -137,7 +137,7 @@ fn include_patterns_are_written_to_match_absolute_paths() {
 /// another path segment* needs a directory at that position: `**/src/**/*.rs` matches
 /// `src/peripherals/gpio.rs` and **not** `src/gpio.rs`. That is how the esp-idf-hal corpus first came
 /// to hold 16 files instead of a hundred — nothing failed, the corpus was simply mostly missing, and a
-/// chunk count cannot tell the two apart. This pins each manifest against the shape of the tree it
+/// chunk count cannot tell the two apart. This pins each manifest against the structure of the tree it
 /// points at, which is the only place the difference is visible.
 #[test]
 fn include_patterns_match_the_real_files_and_not_the_neighbours() {
@@ -321,7 +321,7 @@ fn include_patterns_match_the_real_files_and_not_the_neighbours() {
             false,
         ),
         // On-device inference: the API beside its sources (this component has no
-        // `include/`), the call shape from an example's `app_main.cpp`, the
+        // `include/`), the call structure from an example's `app_main.cpp`, the
         // catalogue of what can be run, and the operator table. Never the
         // implementation, never a picture, never an example's generated config —
         // and never the training side's Python, which is a tool a person runs.
@@ -360,7 +360,7 @@ fn include_patterns_match_the_real_files_and_not_the_neighbours() {
         ("esp-dl", "/c/esp-detection/train.py", false),
         ("esp-dl", "/c/esp-detection/nn/", false),
         // A graphics library: the handbook at both depths under `docs/src/` — which LVGL v9 writes
-        // in **`.mdx`**, so a `.md`-shaped pattern would ingest none of it and the corpus would come
+        // in **`.mdx`**, so a `.md`-structured pattern would ingest none of it and the corpus would come
         // back empty rather than wrong — and the API headers, which sit beside their implementations
         // rather than in an `include/` tree. Not the internals, not the v8 rename macros, not the C.
         ("lvgl", "/c/lvgl/docs/src/index.mdx", true),
@@ -466,7 +466,7 @@ fn the_embedded_corpora_are_in_the_bundle() {
 /// The **Spire** corpora are the documents of how this system works: the application's core, its
 /// actor layer, and the component library an ESP-IDF application is built on.
 ///
-/// `spire-idf` is the one that closed a real gap, and the shape of that gap is worth keeping: the
+/// `spire-idf` is the one that closed a real gap, and the structure of that gap is worth keeping: the
 /// library's `SPIRE.md` already reached the fill prompt **verbatim**, as "library hints" — it is a
 /// `read_to_string` off the tree the application is built against (`idf_projects::library_hints`),
 /// so it needs no corpus at all. What did *not* exist was a corpus, which meant the library's own

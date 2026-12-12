@@ -581,7 +581,7 @@ fn test_mcp_get_tools_unknown_server() {
 /// divergence between them is invisible in a unit test that calls the handler directly.
 ///
 /// The graph is hermetic (`CoreProcess::spawn` gives each test its own data dir), so the history is
-/// legitimately empty: what is asserted is the **shape** the pane decodes — `success`, the component
+/// legitimately empty: what is asserted is the **structure** the pane decodes — `success`, the component
 /// echoed back, and `history` as a list — not a count, which is a fact about this temp dir.
 #[test]
 fn test_idf_component_history_is_answerable_over_both_names() {

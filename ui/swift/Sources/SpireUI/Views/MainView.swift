@@ -1801,7 +1801,7 @@ struct ActionPanelView: View {
     }
 
     /// Square tile for an arbitrary action — the build tiles run build tools, the
-    /// HAL tiles run HAL flows. Same shape, so the two cards read alike.
+    /// HAL tiles run HAL flows. Same structure, so the two cards read alike.
     private func squareTile(_ title: String, systemImage: String, enabled: Bool = true,
                             help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {

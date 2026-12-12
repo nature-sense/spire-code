@@ -3,8 +3,8 @@
 //!
 //! Two places already did this and were written apart: the embedded-HAL fill leg (it builds each
 //! backend it wrote and repairs with the compiler's words) and, less completely, the scaffold's
-//! deterministic plan gate (parse + host build, no feedback). The shape is the same and it is the
-//! shape every `prompt -> generate -> verify` feature needs, so it lives here once:
+//! deterministic plan gate (parse + host build, no feedback). The structure is the same and it is the
+//! structure every `prompt -> generate -> verify` feature needs, so it lives here once:
 //!
 //! - **gate** — structural checks before anything is built. Cheap, and it catches the answer that was
 //!   never a file to begin with (an empty answer, a placeholder left in).
@@ -62,7 +62,7 @@ pub struct VerifyOutcome {
 }
 
 impl VerifyOutcome {
-    /// The outcome as JSON, in the shape the callers already report.
+    /// The outcome as JSON, in the structure the callers already report.
     ///
     /// `repaired` stays a bool (the fill leg's UI reads it) *and* `rounds` is added: "it built after
     /// one repair" and "it built after three" are different facts about the same success. `built`
@@ -176,7 +176,7 @@ mod tests {
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::Mutex;
 
-    /// A generator that gets it wrong a fixed number of times and then succeeds — the shape a real
+    /// A generator that gets it wrong a fixed number of times and then succeeds — the structure a real
     /// run takes when the vendor API is guessed wrong, written so the test needs no model, no
     /// compiler and no files.
     struct Fake {

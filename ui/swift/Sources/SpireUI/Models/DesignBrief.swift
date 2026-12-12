@@ -124,7 +124,7 @@ enum BriefPoint: String, CaseIterable, Identifiable {
 /// One point of the brief's reading: **what the description said** about it, and **what was decided**
 /// where it said nothing.
 ///
-/// Two cells rather than one, and that is the shape of the whole change. `said` is the model's reading of
+/// Two cells rather than one, and that is the structure of the whole change. `said` is the model's reading of
 /// the person's own words, checkable against the text above; `decided` is its draft — the answer it
 /// supplied so the design could carry on instead of handing the person a question. A row with both cells
 /// filled is a description that was partly there, a row with `decided` alone is a point the model carried

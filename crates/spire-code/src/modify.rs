@@ -5,7 +5,7 @@
 //! roll back.
 //!
 //! Modifying code that already works is an LLM job, and unattended application is
-//! only acceptable if it is *verified* and *reversible*. That shape is the same
+//! only acceptable if it is *verified* and *reversible*. That structure is the same
 //! whatever is being changed — a toolkit actor, a pipeline stage, a HAL contract —
 //! so it lives here once rather than beside each caller:
 //!

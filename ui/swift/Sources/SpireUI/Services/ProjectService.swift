@@ -60,7 +60,7 @@ actor ProjectService {
                           userInfo: [NSLocalizedDescriptionKey: err])
         }
         // A project-query tool returns its result directly (not via the
-        // tool-module envelope) in most paths; support both shapes.
+        // tool-module envelope) in most paths; support both structures.
         var payload = json
         if let result = json["result"] as? [String: Any],
            let content = result["content"] as? [[String: Any]],

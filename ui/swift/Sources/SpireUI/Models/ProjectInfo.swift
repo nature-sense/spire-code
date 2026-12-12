@@ -155,14 +155,14 @@ struct SubprojectInfo: Codable, Identifiable {
     /// `executable('myapp-rpi', …)`). Empty when the subsystem has no
     /// per-target build selection.
     let buildTargets: [BuildTarget]
-    /// Structural shape: "native" | "single_source" | "hal" | "embedded" | "embedded_app".
+    /// The structure: "native" | "single_source" | "hal" | "embedded" | "embedded_app".
     ///
     /// A workspace's members **inherit the workspace's structure**, so a container's crates report
     /// `"embedded"` and an application's crate `"embedded_app"` — which is what lets a per-structure
     /// action surface (the container's board/driver actions) show for the crate and not only for the
     /// workspace. Decodes as `"native"` when the analyzer classified nothing.
     let structure: String
-    /// Named domains (common / rpi5 / rock3c). Empty when the shape is native.
+    /// Named domains (common / rpi5 / rock3c). Empty when the structure is native.
     let domains: [ProjectDomain]
     /// What an ESP-IDF **component** says it is — `"driver"` (one device on one bus) or `"library"`
     /// (pure code: an algorithm, a filter, a codec).

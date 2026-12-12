@@ -513,7 +513,7 @@ async fn modify_code_applies_a_prompted_change_and_keeps_it() {
     );
 }
 
-/// A Meson C++ project that also carries a HAL contract with NO implementation — the shape
+/// A Meson C++ project that also carries a HAL contract with NO implementation — the structure
 /// the contract cascade exists for: the contract declares an interface, the platform does
 /// not implement it.
 fn hal_project() -> tempfile::TempDir {
@@ -644,7 +644,7 @@ async fn a_declared_device_reaches_the_application_and_writes_no_phantom_compone
     // is a part of the board — the BSP drives it, so no component of this project does — and a sensor
     // that is not, driven by a component of this project at its own address. `view` owns the display (a
     // board part has exactly one owner), and `sampler` reaches the sensor and messages the view; the
-    // board part is the shape that used to emit a `REQUIRES display` naming nothing.
+    // board part is the structure that used to emit a `REQUIRES display` naming nothing.
     let text = r#"framework: actors
 board:
   chip: esp32s3
@@ -1181,10 +1181,10 @@ async fn a_real_model_designs_builds_and_fills_an_application() {
         );
     }
     // **A stub is a boundary, not an API.** A component the design marked `stub` has a header that is a
-    // shape and a `TODO` — nothing callable — so the composition has to leave its calls open rather than
+    // structure and a `TODO` — nothing callable — so the composition has to leave its calls open rather than
     // invent them. The first live build failed on exactly that: `RollingAverage::push`, an initializer
     // the stub does not take, and a `uint8_t` address passed where a `BusHandle` is wanted. A `TODO`
-    // where the call belongs is the shape that compiles, and the shape a person finishes after writing
+    // where the call belongs is the structure that compiles, and the structure a person finishes after writing
     // the protocol.
     if spec.units.iter().any(|unit| {
         unit.kind == spire_code::build::application_spec::UnitKind::Component

@@ -85,10 +85,10 @@ resources:
     bus: i2c
     address: "0x40"
 
-# The **messages**: the shapes the design states once, in one list (the way `units` holds components and
+# The **messages**: the structures the design states once, in one list (the way `units` holds components and
 # actors). A declaration is one of two things, never both:
 #   a **type** — an `id` and its `fields`: the members that cross one edge, written as the `struct` the
-#     scaffold generates, so every actor that sends or receives it compiles against the same shape;
+#     scaffold generates, so every actor that sends or receives it compiles against the same structure;
 #   a **set** — an `id` and its `kinds`: the several kinds one mailbox carries, written as a
 #     `std::variant` over them, so an actor that reacts to several things is still one mailbox and one
 #     `on_message`, dispatching on which kind arrived.
@@ -101,11 +101,11 @@ resources:
 #
 # A declaration is **shared**: it is named by an actor's `message`, by a stage's port, or by one of a
 # set's `kinds` — the type belongs to the edge, not to either end. `Reading` below is declared as a type
-# *and* named as a kind of `screen_update` *and* as `air_quality`'s own message: one shape, spoken three
-# ways. `Gesture` is the same sharing without the declared shape — a kind here *and* `touch`'s `message`,
+# *and* named as a kind of `screen_update` *and* as `air_quality`'s own message: one structure, spoken three
+# ways. `Gesture` is the same sharing without the declared structure — a kind here *and* `touch`'s `message`,
 # still a stub the fill writes.
 messages:
-  - id: Reading                    # a type — the shape of the reading air_quality posts to view
+  - id: Reading                    # a type — the structure of the reading air_quality posts to view
     description: one SPS30 sample, as the driver reported it.
     fields:
       - name: pm_2_5

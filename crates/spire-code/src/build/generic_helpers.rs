@@ -1534,7 +1534,7 @@ fn function_declarator_name_params<'t>(
 /// public — the same gate the regex extractor enforced, but identified by the
 /// AST rather than brace-matching.
 ///
-/// Returns `(class name, [methods])` per abstract class, matching the shape
+/// Returns `(class name, [methods])` per abstract class, matching the structure
 /// `summarize_hal_header` consumes.
 /// Descend through `reference_declarator` / `pointer_declarator` /
 /// `parenthesized_declarator` wrappers to the underlying `function_declarator`.
@@ -1748,7 +1748,7 @@ pub fn extract_cpp_base_classes(content: &str) -> Vec<(String, Vec<String>)> {
 /// Walks `function_definition` nodes whose declarator is a `function_declarator`
 /// over a `qualified_identifier` (`Class::name`). Constructors/destructors
 /// (`~name`) are skipped. Return type comes from the definition's `type` field.
-/// Returns the same `HalImplMethod` shape the regex extractor produced, but the
+/// Returns the same `HalImplMethod` structure the regex extractor produced, but the
 /// identification of "this is an out-of-class definition" comes from the AST —
 /// immune to brace-matching and comment issues.
 pub fn extract_cpp_method_definitions_ts(content: &str) -> Vec<HalImplMethod> {
@@ -3141,7 +3141,7 @@ pub fn hal_doc_fix_prompt_whole(path: &str, content: &str, issues: &[HalDocLintI
 }
 
 /// Prompt an LLM to fix COMPILER diagnostics in one C/C++ source file by
-/// rewriting the WHOLE file — the same shape as the HAL doc-fix flow, which is
+/// rewriting the WHOLE file — the same structure as the HAL doc-fix flow, which is
 /// already reviewed (Accept/Reject) before anything is written.
 ///
 /// Whole-file rewrite is deliberate: applying a unified diff correctly is far
@@ -3232,12 +3232,12 @@ impl BuildDiagnostic {
             .collect()
     }
 
-    /// Whether this is an overload-resolution failure — the one error shape whose fix is genuinely
+    /// Whether this is an overload-resolution failure — the one error structure whose fix is genuinely
     /// ambiguous between the two files it names.
     ///
     /// `no matching function for call to 'app::Power::Power(…)'` over a `candidate:` note that says
     /// `no known conversion for argument 1 from 'ActorRef<app::Report>' to 'ActorRef<app::Battery>'`
-    /// is a shape a live build produced: the spawn site passed `ActorRef<Report>` and the constructor
+    /// is a structure a live build produced: the spawn site passed `ActorRef<Report>` and the constructor
     /// wanted `ActorRef<Battery>`, and **either** could be the mistake. A repair that fixed only the
     /// first fillable candidate — the call site, which the include chain reaches before the note —
     /// looped forever, because `main.cpp` cannot be made to match a declaration that is itself wrong.
@@ -3360,7 +3360,7 @@ fn location_file(location: &str) -> String {
 /// The one exception is an overload-resolution failure ([`BuildDiagnostic::is_overload_mismatch`]),
 /// whose fix can sit at the call site **or** in the declaration the compiler offered as a `candidate:`.
 /// There every fillable candidate gets a repair step, so the pass reaches the header the error was
-/// really about instead of rewriting the call site into the same wrong shape forever.
+/// really about instead of rewriting the call site into the same wrong structure forever.
 pub fn repairable_sources(
     root: &std::path::Path,
     fill_roots: &[String],
@@ -4231,7 +4231,7 @@ pub fn remove_stale_hal_stubs(impl_dir: &std::path::Path, iface: &str) -> Vec<St
 
 /// Flatten a `hal_platform_coverage_map` result into per-platform incomplete
 /// interface names (for the UI status row) and per-interface platform lists
-/// (backward-compatible `missing` shape used by the missing-impl queue).
+/// (backward-compatible `missing` structure used by the missing-impl queue).
 pub fn flatten_hal_coverage(
     coverage: &std::collections::BTreeMap<
         String,
@@ -5344,7 +5344,7 @@ struct ICameraHAL : hal::HalModule {
     }
 
     /// End-to-end: `hal_platform_coverage_map` + `flatten_hal_coverage` compute
-    /// per-platform incomplete interfaces and the missing-queue shape.
+    /// per-platform incomplete interfaces and the missing-queue structure.
     #[test]
     fn hal_platform_coverage_map_flattens_per_platform_gaps() {
         let tmp = tempfile::tempdir().unwrap();
@@ -5649,7 +5649,7 @@ struct ICameraHAL : hal::HalModule {
 
     /// The diagnostics of a **real failing build** of a generated application, verbatim.
     ///
-    /// Every part of the shape is here because it was here in the log: the error is reported inside the
+    /// Every part of the structure is here because it was here in the log: the error is reported inside the
     /// **library's** `scheduler.hpp` while the mistake is the spawn call in `main.cpp`, the notes name
     /// the file that carries the fix and say what the compiler expected, and an include chain sits above
     /// each of them. A parser that read only `error:` lines would send a repair at a header the
@@ -5812,7 +5812,7 @@ ninja: build stopped: subcommand failed.";
         assert_eq!(found.len(), 1, "{found:#?}");
         assert!(
             found[0].is_overload_mismatch(),
-            "the shape is what makes this repair reach past the call site:\n{found:#?}"
+            "the structure is what makes this repair reach past the call site:\n{found:#?}"
         );
 
         let repairable = repairable_sources(root, &fill_roots, &found);
@@ -5879,7 +5879,7 @@ ninja: build stopped: subcommand failed.";
             "{prompt}"
         );
 
-        // With no related files the prompt is exactly the single-file shape the dashboard flow uses.
+        // With no related files the prompt is exactly the single-file structure the dashboard flow uses.
         let bare = compile_fix_prompt("/tmp/app/main/power.hpp", "// an actor\n", &[], &[]);
         assert!(!bare.contains("Do NOT rewrite these"), "{bare}");
     }

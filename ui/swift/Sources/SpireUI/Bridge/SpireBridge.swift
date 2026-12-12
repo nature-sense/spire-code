@@ -1473,7 +1473,7 @@ final class SpireBridge {
         guard let json = await callBuildTool("idf_component_edit", args: args) else {
             return (nil, "core unavailable")
         }
-        // This tool answers in its own shape (`success`/`error`), not with an `error` key only — so the
+        // This tool answers in its own structure (`success`/`error`), not with an `error` key only — so the
         // failure path is a `success == false`, and the message is in `error` when there is one.
         if let err = json["error"] as? String {
             return (nil, err)
@@ -1515,7 +1515,7 @@ final class SpireBridge {
         ) else {
             return (nil, "core unavailable")
         }
-        // Answers in its own shape: a refusal carries `error` and a plain `output`, a run carries the
+        // Answers in its own structure: a refusal carries `error` and a plain `output`, a run carries the
         // drift report. The `error` key is what tells them apart.
         if let err = json["error"] as? String {
             return (nil, err)
@@ -1565,7 +1565,7 @@ final class SpireBridge {
 
     /// Call a project-query tool over `tools/call` and unwrap the reply. The coordinator returns the
     /// tool's payload directly; older paths wrap it in the tool-module envelope
-    /// (`{"result":{"content":[{"type":"text","text":"{…}"}]}}`), so both shapes are accepted — the
+    /// (`{"result":{"content":[{"type":"text","text":"{…}"}]}}`), so both structures are accepted — the
     /// same handling `ProjectService.fetchBuildTarget` needs.
     private func callProjectTool(_ tool: String, args: [String: Any]) async -> [String: Any]? {
         guard let json = await callRawMethod(
@@ -1676,7 +1676,7 @@ final class SpireBridge {
         if let plan = try? JSONDecoder().decode(HalMigrationPlan.self, from: data) {
             return (plan, nil)
         }
-        return (nil, "unexpected plan shape")
+        return (nil, "unexpected plan structure")
     }
 
     /// HAL sanity check: verify all required components are present on first
@@ -1694,7 +1694,7 @@ final class SpireBridge {
         if let report = try? JSONDecoder().decode(HalSanityReport.self, from: data) {
             return (report, nil)
         }
-        return (nil, "unexpected report shape")
+        return (nil, "unexpected report structure")
     }
 
     /// HAL migration (apply): executes a plan returned by `halMigratePlan`.
@@ -1715,7 +1715,7 @@ final class SpireBridge {
         if let result = try? JSONDecoder().decode(HalMigrationResult.self, from: data) {
             return (result, nil)
         }
-        return (nil, "unexpected apply shape")
+        return (nil, "unexpected apply structure")
     }
 
     /// HAL workflow (Stage 0 gate): validate a proposed abstract-class contract
@@ -2183,7 +2183,7 @@ final class SpireBridge {
             // handed back untouched: the scaffold states the framework, carries the decomposition as
             // `SPIRE.application.json`, names the design's components in the application's own
             // `REQUIRES`, and hands the fill phase the units, the wiring and the board facts. An
-            // application scaffolded without one is the older shape — a blank `app_main` and no
+            // application scaffolded without one is the older structure — a blank `app_main` and no
             // stated framework — which is why the parameter is optional and omitted, not empty.
             if let application {
                 params["application"] = application
@@ -2256,7 +2256,7 @@ final class SpireBridge {
 
     /// The `ScaffoldSpec` as the Rust side reads it.
     ///
-    /// Hand-built rather than `JSONEncoder`-ed, because the wire shape is not the Swift shape: Rust's
+    /// Hand-built rather than `JSONEncoder`-ed, because the wire structure is not the Swift structure: Rust's
     /// `ScaffoldSpec` uses snake_case keys and requires a `content` on **every** file — without it the
     /// guard would deserialize an all-empty spec and lose the structural contract the fill (and a
     /// repair) has to respect.

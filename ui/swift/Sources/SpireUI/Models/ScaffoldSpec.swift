@@ -26,7 +26,7 @@ struct ScaffoldSpec: Codable {
     let platformTargets: [String]
     let buildSystem: String
     let files: [ScaffoldFile]
-    /// "native" | "single_source" | "hal" — the structural shape the scaffold
+    /// "native" | "single_source" | "hal" — the structure the scaffold
     /// was emitted for (the embedded wizard's Meson choice). Defaults to
     /// "native" (legacy flat scaffold).
     let structure: String

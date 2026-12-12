@@ -489,7 +489,7 @@ mod tests {
         assert_eq!(without.args, vec!["flash"]);
     }
 
-    /// Both paths become the same shape of spec, so the shared runner handles environment, duration
+    /// Both paths become the same structure of spec, so the shared runner handles environment, duration
     /// and exit codes identically for a build and for a flash.
     #[test]
     fn a_plan_becomes_an_idf_py_spec() {

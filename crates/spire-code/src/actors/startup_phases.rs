@@ -615,7 +615,7 @@ impl StartupPhase for PlatformBootstrapPhase {
         // resolves against even though no picker offers it, so seeding only the board store
         // would drop the silicon out of the graph — and the graph is what resolution uses.
         let platforms = SpirePlatform::load_registry().unwrap_or_default();
-        // `platform_seed_payload` attaches each entry's capability blocks **flattened** — the shape
+        // `platform_seed_payload` attaches each entry's capability blocks **flattened** — the structure
         // `spire-core`'s seeder consumes (`capabilities` as names, `realizes`/`carries` as edges).
         // Attaching them raw (what `capability_blocks(p)` returns) seeds platform nodes and *no*
         // capability nodes or edges: the seeder iterates `capabilities` as an array of names and

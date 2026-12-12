@@ -22,7 +22,7 @@
 //!
 //! The wiring below is the app's, in miniature: a KnowledgeStore graph at `knowledge_dir`, a second
 //! graph for provenance edges, an embedder registered as a service, and a `RagActor` built from the
-//! registry. Deliberately the same shape as `ffi.rs` — a fill that worked here and not in the app
+//! registry. Deliberately the same structure as `ffi.rs` — a fill that worked here and not in the app
 //! would be worse than no test.
 
 use spire_actor::registry::ServiceRegistry;

@@ -7,7 +7,7 @@ import SwiftUI
 /// than written three times, because a row that means the same thing in three places should not be
 /// three rows that can drift apart.
 ///
-/// A flat list, deliberately. The shape of a project is one of a handful of things, and a tree of
+/// A flat list, deliberately. The structure of a project is one of a handful of things, and a tree of
 /// questions to arrive at one of them is a tree of questions to get past.
 struct ProjectTypePicker: View {
     @Environment(SpireBridge.self) private var bridge
@@ -83,7 +83,7 @@ enum ProjectListMetrics {
     static let groupSpacing: CGFloat = 6
 }
 
-/// One project type. The whole card is the target, and its shape is the one both columns' first
+/// One project type. The whole card is the target, and its structure is the one both columns' first
 /// cards are measured against — the Open button in particular, which matches these metrics so the
 /// two columns' first cards are the same height.
 struct ProjectTypeRow: View {

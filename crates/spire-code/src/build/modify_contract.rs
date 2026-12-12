@@ -9,7 +9,7 @@
 //! contract defines and a platform does not implement, or implements against an older
 //! signature.
 //!
-//! The shape is the same spine, with that measure plugged in:
+//! The structure is the same spine, with that measure plugged in:
 //!
 //! 1. the **gaps** are the targets — interfaces that are missing or drifted on a
 //!    platform, exactly what the drift analysis already reports;

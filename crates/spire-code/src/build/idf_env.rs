@@ -897,7 +897,7 @@ mod tests {
 
     /// A faithful slice of `idf_tools.py check` on the machine this module was written for: the two
     /// debug tools the installer never fetched, `openocd-esp32` found only in `PATH`, and the
-    /// toolchain that *is* installed. It is the shape — one `Checking tool <name>` block per tool,
+    /// toolchain that *is* installed. It is the structure — one `Checking tool <name>` block per tool,
     /// then an `ERROR:` summary — that the parser has to read both halves of.
     const CHECK_OUTPUT: &str = "\
 Checking tool cmake

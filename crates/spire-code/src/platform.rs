@@ -67,7 +67,7 @@ fn graph_registry() -> Option<Vec<Platform>> {
 ///
 /// Data on the chip, not a `match` in Rust. That is the point: `add_bsp` resolving
 /// this per chip is what replaces the hardcoded `"esp32c3" => ("esp-hal", "1.2",
-/// &["unstable"])` table, and it is the same shape for a chip with no BSP yet — absent,
+/// &["unstable"])` table, and it is the same structure for a chip with no BSP yet — absent,
 /// which is what `add_bsp` refuses on rather than picking a crate.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PlatformHal {
@@ -168,7 +168,7 @@ pub struct Platform {
     /// platform* rather than from a second parse of the YAML: the create-project wizard shows
     /// it while a platform is chosen, and the Rust HAL fill prompt injects it to constrain
     /// what an `impl` is allowed to use. Free-form on purpose — it is guidance for a model,
-    /// not a schema, and pinning prose to a shape would only make it worse to write.
+    /// not a schema, and pinning prose to a structure would only make it worse to write.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub library_hints: Option<String>,
 }
@@ -382,7 +382,7 @@ impl Platform {
     }
 
     /// The chip this entry is for: the one it declares, or — for an entry that still
-    /// names silicon rather than a board — its own id, so a chip-shaped seed keeps
+    /// names silicon rather than a board — its own id, so a chip-structured seed keeps
     /// resolving while the store converts.
     pub fn chip_id(&self) -> &str {
         self.chip.as_deref().unwrap_or(&self.id)
@@ -500,7 +500,7 @@ impl Platform {
         Self::store_beside_platform_store("boards")
     }
 
-    /// `name/`, sitting beside the platform store — the shape `~/.spire/<app>/{platforms,
+    /// `name/`, sitting beside the platform store — the structure `~/.spire/<app>/{platforms,
     /// chips,boards}` already has.
     fn store_beside_platform_store(name: &str) -> PathBuf {
         Self::default_platform_dir()
@@ -1068,7 +1068,7 @@ mod tests {
 
     /// A board can be authored **without** `architecture`: its chip supplies the
     /// triple, so restating it per board would be two sources for one fact. This is
-    /// the exact shape the store conversion writes.
+    /// the exact structure the store conversion writes.
     #[test]
     fn a_board_entry_need_not_restate_its_chips_architecture() {
         let tmp = tempfile::tempdir().unwrap();
@@ -1209,7 +1209,7 @@ mod tests {
     /// A board declares the chip it carries, and the declaration is what resolves.
     ///
     /// The fallback to the entry's own id is what lets the store convert one entry at
-    /// a time: a chip-shaped seed (`esp32c3`, no `chip:`) keeps resolving to itself
+    /// a time: a chip-structured seed (`esp32c3`, no `chip:`) keeps resolving to itself
     /// until its board names it.
     #[test]
     fn a_board_declares_the_chip_it_carries() {
@@ -1227,11 +1227,11 @@ mod tests {
         );
         let all = Platform::load_directory(tmp.path()).unwrap();
         let board = all.iter().find(|p| p.id == "m5stack-core-s3").unwrap();
-        let chip_shaped = all.iter().find(|p| p.id == "esp32c3").unwrap();
+        let chip_entry = all.iter().find(|p| p.id == "esp32c3").unwrap();
 
         assert_eq!(board.chip_id(), "esp32s3", "the declaration wins");
         assert_eq!(
-            chip_shaped.chip_id(),
+            chip_entry.chip_id(),
             "esp32c3",
             "an entry that names silicon resolves to itself"
         );

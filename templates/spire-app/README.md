@@ -1,8 +1,8 @@
-# Spire App — project shape & best practices
+# Spire App — project structure & best practices
 
 A **spire-app** is a Rust/SwiftUI monorepo built on the Spire framework
 (`spire-actor` + `spire-core`). Scaffold it from the New Project wizard
-(Rust toolchain → **Spire app**) — the shape selector emits this layout:
+(Rust toolchain → **Spire app**) — the structure selector emits this layout:
 
 ```
 spire-<name>/
@@ -52,4 +52,4 @@ spire-<name>/
 ## Examples
 
 See `templates/spire-app/example/` for a minimal reference crate + SwiftUI
-shell (the exact shape the scaffold emits, before filling).
+shell (the exact structure the scaffold emits, before filling).

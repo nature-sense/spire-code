@@ -109,7 +109,7 @@ pub enum SpecDesignMessage {
     },
 }
 
-/// Result of a Convert run, shaped for the UI: the generated markdown, whether
+/// Result of a Convert run, structured for the UI: the generated markdown, whether
 /// it parsed into an AppSpec, the validation issues (when it parsed), and the
 /// full session state.
 #[derive(Debug, Clone, Serialize)]

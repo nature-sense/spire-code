@@ -2,7 +2,7 @@ import Foundation
 
 /// Mirrors one node of the `project/queryGraph` / `project/getRelationships` payload.
 ///
-/// The same shape answers both: a query returns nodes with optional `description`/`properties`, a
+/// The same structure answers both: a query returns nodes with optional `description`/`properties`, a
 /// traversal returns nodes with the same identity fields and no properties. Only what the graph
 /// pane draws is modelled — the rest is ignored rather than guessed at.
 struct KnowledgeNode: Codable, Equatable, Identifiable {

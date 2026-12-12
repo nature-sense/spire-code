@@ -37,7 +37,7 @@ Three properties fall out of that, and recur in every section below:
   (`src/build/modify_code.rs:428`).
 - **Every prompt is assembled from facts on disk.** The board, the library's own `SPIRE.md`, the
   component registry and retrieved reference material are the ingredients; the model is told which
-  ingredient is the bytes and which is only the shape (`src/build/idf_projects.rs:2001`).
+  ingredient is the bytes and which is only the structure (`src/build/idf_projects.rs:2001`).
 
 ## The two things a project can be
 
@@ -98,7 +98,7 @@ then the three editing entries — `idf_apply_design` (write the design's compon
 finally the build/flash path. RAG is reached through `rag/*` and the component registry through
 `registry/search` and `registry/component`.
 
-## 1. One LLM actor, two roles, two call shapes
+## 1. One LLM actor, two roles, two call structures
 
 Every model call in the application goes through **one** `LlmActor` with **one** config and client —
 the coordinator never owns an HTTP client. A call is a
@@ -208,9 +208,9 @@ both the driver and the library prompts carry the same caveat (`:2001`):
 - it is *reference, not instruction*: "if it disagrees with the user, the user is right";
 - the two kinds of section are **not interchangeable**: *this part's own protocol* is where the command
   words, framing and checksum come from — use its bytes; *somebody else's driver for a comparable
-  device* gives only the shape (naming, bus idiom, reporting) — "a comparable part's command word looks
+  device* gives only the structure (naming, bus idiom, reporting) — "a comparable part's command word looks
   right and is wrong, so take its idiom and not its commands";
-- if no section states this part's own protocol, the model has the shape and **not** the bytes: write
+- if no section states this part's own protocol, the model has the structure and **not** the bytes: write
   no command word, register address or checksum it was not given, and say which fact was missing.
 
 Headings alone are not enough — an unlabelled blob of retrieved code invites exactly the copy that must
@@ -319,7 +319,7 @@ Approval hands the spec to `application_scaffold` (`src/build/idf_projects.rs:39
 out of the picture. It renders the templates and adds the records:
 
 - `CMakeLists.txt` — states `set(SPIRE_APPLICATION_FRAMEWORK …)`, read back by `declared_framework`
-  (`src/build/application_spec.rs:1060`) so no later reader has to deduce the choice from the shape of
+  (`src/build/application_spec.rs:1060`) so no later reader has to deduce the choice from the structure of
   `main/`;
 - `sdkconfig.defaults`, `main/CMakeLists.txt`, `main/main.cpp` — the blank entry point;
 - `README.md`, the spec rendered as `composition.spire` (YAML — the file a person opens, and the **first**
@@ -493,7 +493,7 @@ than implying the code was checked against one (`:999`).
 
 `modify/code` (`src/build/modify_code.rs:4`) is the third use of the modify spine — where autofix is
 driven by compiler diagnostics and the HAL cascade by a drift report, this one's prompt is the
-**user's own words**: "make the sampler emit 200 Hz", "rename this flag", "add a timeout". The shape is
+**user's own words**: "make the sampler emit 200 Hz", "rename this flag", "add a timeout". The structure is
 three steps, and the third is what makes the first two safe:
 
 1. **Plan** — the model reads the request and the files in `scope` and returns a complete rewrite per
@@ -597,7 +597,7 @@ show a person exactly what has to be theirs" (`:6120`).
 
 ### 6d. Where the model is used, end to end
 
-| Step | Role | Validator / gate | Rewrite shape |
+| Step | Role | Validator / gate | Rewrite structure |
 |---|---|---|---|
 | Design decomposition | Planning | `validate` (6 rules) + a person | JSON spec |
 | Application fill | Coding | `idf.py build`, then `VerifyApplication` | JSON step list |
@@ -719,7 +719,7 @@ is read from disk (or the caller) at prompt-assembly time, never from conversati
 | The component's own header | `components/<id>/include/<id>.hpp` | component edit | `src/build/idf_projects.rs:1963` |
 | The user's instruction | the caller's `instruction` | component edit | `src/build/idf_projects.rs:1970` |
 | The device's own protocol | `device-facts` corpus, queried by **part number** | component edit | `src/actors/coordinator.rs:1032` → `:1229` |
-| A comparable driver's shape | `esp-idf-lib` corpus, queried **in prose** | component edit | same |
+| A comparable driver's structure | `esp-idf-lib` corpus, queried **in prose** | component edit | same |
 | The candidate file list | `scope`, filtered by `select_files` | `modify/code` scope turn | `src/build/generic_helpers.rs:3380`, `src/build/modify_code.rs:129` |
 | The current file contents | read at plan time, byte-for-byte | `modify/code` rewrite turn, compile/warning fixes | `src/build/generic_helpers.rs:3356`, `:3151`, `:3406` |
 
@@ -780,7 +780,7 @@ prompts. A design or a rewrite is recomputed from facts each time, which is what
 
 The near-miss case is the one worth watching: if the part were an SHT20 and only `sht30.md` existed in
 `device-facts`, the retrieved *facts* would be empty and only *precedents* would be present. The prompt
-then says so explicitly — the model has the shape and not the bytes, and must invent no command word,
+then says so explicitly — the model has the structure and not the bytes, and must invent no command word,
 register address or checksum. `resources/device-facts/` ships the near-miss pair on purpose so this
 behaviour is testable rather than hoped for.
 

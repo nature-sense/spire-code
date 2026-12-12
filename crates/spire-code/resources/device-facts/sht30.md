@@ -30,7 +30,7 @@ address (`:122–127`):
    transfer (`i2c_dev_read`, `:177–178`). An SHT2x driver's one command byte and bare 3-byte read are
    not a smaller version of this.
 
-## Reply shape
+## Reply structure
 
 Six bytes (`SHT3X_RAW_DATA_SIZE`, `sht3x.h:57`): 0–1 temperature, **big-endian** `raw[0]·256 + raw[1]`,
 byte 2 its CRC; 3–4 humidity, big-endian, byte 5 its CRC (`:252`, `:255`). Temperature =

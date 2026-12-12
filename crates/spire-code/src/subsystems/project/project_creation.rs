@@ -117,7 +117,7 @@ pub struct PlanScaffoldResult {
     pub spec: crate::subsystems::build::build_manager::ScaffoldSpec,
 }
 
-/// Map a step-type string to its enum (shared by both plan shapes).
+/// Map a step-type string to its enum (shared by both plan structures).
 fn parse_step_type(s: &str) -> Option<CreationStepType> {
     Some(match s {
         "create_directory" => CreationStepType::CreateDirectory,
@@ -136,7 +136,7 @@ fn parse_step_type(s: &str) -> Option<CreationStepType> {
 
 /// Normalize one LLM step JSON value into a CreationStep.
 ///
-/// Accepts the two shapes the model actually emits:
+/// Accepts the two structures the model actually emits:
 ///   1. `{"step_type": "write_source_file", "description": "...", "parameters": {...}}`
 ///   2. `{"write_source_file": {"path": "...", "content": "..."}}`
 ///      (single-key object whose key IS the step type and whose value is the
@@ -226,7 +226,7 @@ fn step_from_value(index: usize, v: &serde_json::Value) -> Option<CreationStep> 
     // last one added after a live run of the application-creation loop, where the model wrote
     // `{"type": "write_source_file", "path": …, "content": …}` for all eight of its steps and
     // every one of them was discarded: an entire plan rejected for its key's *name*.
-    // Parameters likewise from `arguments` or `parameters`, or — for that flat shape — from the
+    // Parameters likewise from `arguments` or `parameters`, or — for that flat structure — from the
     // step object itself, which is where a model that writes `type` puts them.
     let type_key = v
         .get("step")
@@ -260,7 +260,7 @@ fn step_from_value(index: usize, v: &serde_json::Value) -> Option<CreationStep> 
             });
         }
     }
-    // Shape 2: single-key object — key is the step type, value is parameters.
+    // Case 2: single-key object — key is the step type, value is parameters.
     if let Some(obj) = v.as_object() {
         if obj.len() == 1 {
             if let Some((key, params)) = obj.iter().next() {
@@ -289,10 +289,10 @@ fn step_from_value(index: usize, v: &serde_json::Value) -> Option<CreationStep> 
 
 /// Parse an LLM fill response into ordered steps, or None if it contains no
 /// usable steps. Handles ```json fences with a simple trim, and is tolerant of
-/// three top-level shapes the model actually emits:
+/// three top-level structures the model actually emits:
 ///   1. a JSON array of steps;
 ///   2. an object wrapping the array under `steps` or `plan`;
-///   3. a single step object (shape-2, key = step type).
+///   3. a single step object (case 2, key = step type).
 ///
 /// Robustness (verified against LIVE DeepSeek V4 bodies, 2026-08-17): the model
 /// sometimes returns a LARGE array (10k+ chars, many write_source_file steps
@@ -303,7 +303,7 @@ fn step_from_value(index: usize, v: &serde_json::Value) -> Option<CreationStep> 
 ///      attempt each top-level element independently, keeping the VALID steps
 ///      and dropping only the broken ones.
 ///
-/// Verified: the exact 13k-char fenced shape from the live API parses on the
+/// Verified: the exact 13k-char fenced structure from the live API parses on the
 /// first path; the recovery path is a fallback for the occasional bad element.
 fn parse_fill_steps(text: &str) -> Option<Vec<CreationStep>> {
     let cleaned = text
@@ -326,7 +326,7 @@ fn parse_fill_steps(text: &str) -> Option<Vec<CreationStep>> {
 
 /// Shared conversion from a parsed value into ordered steps (or None).
 fn step_array_from_value(v: serde_json::Value) -> Option<Vec<CreationStep>> {
-    // Shape 2: object wrapping the array under "steps" / "plan".
+    // Case 2: object wrapping the array under "steps" / "plan".
     let v = if let Some(obj) = v.as_object() {
         if let Some(arr) = obj
             .get("steps")
@@ -335,7 +335,7 @@ fn step_array_from_value(v: serde_json::Value) -> Option<Vec<CreationStep>> {
         {
             serde_json::Value::Array(arr.clone())
         } else if obj.len() == 1 {
-            // Shape 3: single step object ({"write_source_file": {...}}).
+            // Case 3: single step object ({"write_source_file": {...}}).
             v
         } else {
             return None;
@@ -521,7 +521,7 @@ pub enum ProjectCreationMessage {
         /// Optional cross-platform targets (registry ids, e.g. `["rpi5"]`).
         /// Empty/default = `["host"]` (single-target scaffold).
         platforms: Vec<String>,
-        /// Optional structural shape ("spire_app" etc.) chosen in the wizard.
+        /// Optional structure ("spire_app" etc.) chosen in the wizard.
         /// Defaults to Native.
         structure: Option<spire_core::build_types::ProjectStructure>,
         /// Where the container an `EmbeddedApp` depends on lives — see
@@ -542,7 +542,7 @@ pub enum ProjectCreationMessage {
         root_dir: PathBuf,
         language: String,
         platforms: Vec<String>,
-        /// Optional structural shape ("spire_app" etc.) chosen in the wizard.
+        /// Optional structure ("spire_app" etc.) chosen in the wizard.
         structure: Option<spire_core::build_types::ProjectStructure>,
         /// Where the container an `EmbeddedApp` depends on lives.
         ///
@@ -611,7 +611,7 @@ pub enum ProjectCreationMessage {
         project_name: String,
         language: String,
         platforms: Vec<String>,
-        /// Optional structural shape ("spire_app" etc.) chosen in the wizard.
+        /// Optional structure ("spire_app" etc.) chosen in the wizard.
         structure: Option<spire_core::build_types::ProjectStructure>,
         /// Where the container an `EmbeddedApp` depends on lives — see
         /// `ScaffoldProject`. The *plan* needs it for the same reason the scaffold does: the spec
@@ -902,7 +902,7 @@ A step is {{"type": "<one of those>", ...its own fields}} — a `write_source_fi
   ]}}
 
 The step's fields sit BESIDE "type", not wrapped in another object. The `<>` above marks where a
-file's source goes — it is the SHAPE of a step, never content: every file you write is real code for
+file's source goes — it is the STRUCTURE of a step, never content: every file you write is real code for
 THIS design, and a body that is only a comment (`// the composition goes here`) is a failed answer.
 to implement the goal INSIDE the existing skeleton.
 
@@ -1019,7 +1019,7 @@ Project: name={project_name}, root={root}, goal={goal}
                         // TEMPORARY DIAGNOSTIC: dump the exact rejected body so
                         // the real (non-deterministic) model output that broke
                         // parsing can be inspected and covered by a fixture —
-                        // instead of guessing another shape. Removed once the
+                        // instead of guessing another structure. Removed once the
                         // structured-output fix is verified.
                         let _ = std::fs::create_dir_all(std::env::temp_dir().join("spire-fill"));
                         let dump_path = std::env::temp_dir()
@@ -1123,7 +1123,7 @@ and NEVER repeat any line or block."
     /// One function because this was two. The in-memory spec and the scaffold each mapped a *language*
     /// to a build file, and adding the ESP-IDF project types to only one of them is how a project
     /// ends up with `structure: "idf_library"` and `build_system: "Meson"` — which is exactly what
-    /// happened, and how this was found. The next shape to be added now has one place to go.
+    /// happened, and how this was found. The next structure to be added now has one place to go.
     ///
     /// The ESP-IDF types are chosen by **structure**, not by language: their config file is
     /// `sdkconfig.defaults`, the one file in an IDF tree that is IDF's alone. `language: "cpp"` would
@@ -2124,7 +2124,7 @@ Project:
             // contract header ONLY. The contract is the binding interface, so
             // it must be human-approved: `summarize_hal_header` rejects the
             // write (nothing touches disk) when the header is not a genuine
-            // abstract class with public pure-virtual methods (canonical shape
+            // abstract class with public pure-virtual methods (canonical structure
             // includes `virtual ~ClassName() = default;`).
             CreationStepType::WriteHalContract => {
                 let path = step
@@ -3025,7 +3025,7 @@ impl Actor for ProjectCreationActor {
 /// Turn a scaffold spec's files into a creation plan: one write step per file (structural →
 /// build-config, fillable → source), then a parse and a **host** build.
 ///
-/// Shared by the two structures whose shape is fixed before the goal is read — SpireApp and the
+/// Shared by the two scaffolds whose structure is fixed before the goal is read — SpireApp and the
 /// embedded HAL — so they cannot drift in what "scaffold and gate this" means: whatever the spec
 /// contains is written, then checked. Neither asks the LLM for a plan, because for both of them the
 /// structure *is* the answer.
@@ -3051,7 +3051,7 @@ fn spec_from_scaffold_output(
         files: out.files.clone(),
         structure: out.structure,
         embedded: out.embedded,
-        // Nothing was resolved here: this is the shape of a scaffold, not a resolved design.
+        // Nothing was resolved here: this is the structure of a scaffold, not a resolved design.
         design_warning: None,
     };
     for f in &out.files {
@@ -3059,7 +3059,7 @@ fn spec_from_scaffold_output(
             spec.structural_files.push(f.path.clone());
         }
     }
-    // Legacy single-file scaffold fallback (same shape as ScaffoldProject).
+    // Legacy single-file scaffold fallback (same structure as ScaffoldProject).
     if out.files.is_empty() {
         spec.structural_files.push(out.build_file.clone());
         if spec.fill_roots.is_empty() {
@@ -3176,7 +3176,7 @@ mod tests {
         mpsc::channel(4).0
     }
 
-    /// The shared builder behind the two fixed-shape structures: every file the spec carries
+    /// The shared builder behind the two fixed scaffolds: every file the spec carries
     /// becomes a write step (structural → build-config, the rest → source), and the plan ends with
     /// a parse and a build gate. No LLM is involved, which is why `is_template` is true and the
     /// reason is the caller's.
@@ -4204,11 +4204,11 @@ mod tests {
         assert_eq!(plan.steps[5].step_type, CreationStepType::Build);
     }
 
-    /// Regression test against the ACTUAL shape `deepseek-chat` returned
+    /// Regression test against the ACTUAL structure `deepseek-chat` returned
     /// (verified via live API): array of single-key objects where the key is
     /// the step type and the value is the parameters object.
     #[test]
-    fn parse_fill_steps_handles_single_key_shape() {
+    fn parse_fill_steps_handles_single_key_structure() {
         let json = r#"```json
 [
   { "declare_dependencies": { "path": "Cargo.toml", "dependencies": [{"name": "tokio", "version": "1"}] } },
@@ -4216,7 +4216,7 @@ mod tests {
   { "build": {} }
 ]
 ```"#;
-        let steps = parse_fill_steps(json).expect("should parse shape-2 steps");
+        let steps = parse_fill_steps(json).expect("should parse case-2 steps");
         assert_eq!(steps.len(), 3);
         assert_eq!(steps[0].step_type, CreationStepType::AddDependency);
         assert_eq!(steps[0].parameters["path"], "Cargo.toml");
@@ -4248,7 +4248,7 @@ mod tests {
 
     /// Regression test from a LIVE DeepSeek V4 response (captured via curl with
     /// the real fill-plan prompt, 2026-08-17): plain `content` field containing
-    /// a ```json-fenced array of shape-2 steps. This is the exact shape the
+    /// a ```json-fenced array of case-2 steps. This is the exact structure the
     /// fill path must accept.
     #[test]
     fn parse_fill_steps_handles_live_v4_fenced_array() {
@@ -4295,7 +4295,7 @@ mod tests {
     /// schema `{ "action": ..., "arguments": {...} }`. This exact body was
     /// previously rejected ("no usable steps") and is now accepted.
     #[test]
-    fn parse_fill_steps_handles_action_arguments_shape() {
+    fn parse_fill_steps_handles_action_arguments_structure() {
         let json = r#"{
   "steps": [
     {
@@ -4350,20 +4350,20 @@ mod tests {
         assert_eq!(steps[4].step_type, CreationStepType::ParseAndValidate);
     }
 
-    /// The shape a **live** run of the application-creation loop produced (2026-09-26): `type` as the
+    /// The structure a **live** run of the application-creation loop produced (2026-09-26): `type` as the
     /// step-type key, with the step's own fields *beside* it rather than wrapped. Every one of that
     /// plan's eight steps was discarded — an entire plan rejected for its key's **name** — which is the
     /// failure mode this family of tests exists for, and the reason a live run is worth more than any
     /// number of scripted ones.
     #[test]
-    fn parse_fill_steps_handles_the_flat_type_shape() {
+    fn parse_fill_steps_handles_the_flat_type_structure() {
         let text = r##"{"steps": [
             {"type": "create_directory", "path": "main/components"},
             {"type": "write_source_file", "path": "main/main.cpp",
              "content": "#include <cstdio>\nint main() { return 0; }\n"},
             {"type": "build"}
         ]}"##;
-        let steps = parse_fill_steps(text).expect("the shape a live run produced parses");
+        let steps = parse_fill_steps(text).expect("the structure a live run produced parses");
         assert_eq!(steps.len(), 3, "{steps:?}");
         assert_eq!(steps[0].step_type, CreationStepType::CreateDirectory);
         assert_eq!(steps[0].parameters["path"], "main/components");
@@ -4385,7 +4385,7 @@ mod tests {
     /// multi-line Rust source in `content`. The alias normalization in
     /// `step_from_value` must accept both.
     #[test]
-    fn parse_fill_steps_handles_step_key_shape() {
+    fn parse_fill_steps_handles_step_key_structure() {
         let json = r#"{
   "steps": [
     {

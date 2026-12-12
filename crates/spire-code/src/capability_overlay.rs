@@ -6,10 +6,10 @@
 //!
 //! The grammar ships embedded in [`spire_core::app_model::capability_vocabulary`], and embedded is
 //! the **floor**: a file a person writes here can add a name, an `enum[...]` option or a whole
-//! category, and can never remove or re-shape anything the binary already validates against. That
-//! asymmetry is the point — the file holds a person's *additions*, so an upgrade can never be at odds
-//! with its contents, and a file written against an older release can only ask for more than this
-//! binary knows, never for less.
+//! category, and can never remove or change the structure of anything the binary already validates
+//! against. That asymmetry is the point — the file holds a person's *additions*, so an upgrade can
+//! never be at odds with its contents, and a file written against an older release can only ask for
+//! more than this binary knows, never for less.
 //!
 //! **Absent is the normal case**, and means the embedded grammar. Nothing is seeded into the config
 //! directory: a copy would be a second grammar (the drift

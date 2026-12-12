@@ -46,19 +46,19 @@ struct ApplicationDesign: Codable, Equatable {
         }
     }
 
-    /// A **message the composition declares** — one of the three shapes the format allows.
+    /// A **message the composition declares** — one of the three structures the format allows.
     ///
     /// An actor's `message` names one of these by its id, so a reviewer reading `actor on supervision`
     /// cannot tell what actually arrives until the declaration is shown beside it. Rust's `MessageDecl`
-    /// allows three shapes and leaves out the half a declaration does not use, so all three arrive here
+    /// allows three structures and leaves out the half a declaration does not use, so all three arrive here
     /// carrying only the keys they state:
     ///
     /// - a **set** states `kinds` — the several kinds one actor receives, derived as a `std::variant`;
     /// - a **type** states `fields` — the members of a message another actor may name on its own;
-    /// - a **stub** states neither — the shape is left to the fill, and only the id is known.
+    /// - a **stub** states neither — the structure is left to the fill, and only the id is known.
     ///
     /// `kinds` is decoded as optional for exactly that reason: a required `kinds` is the reading a
-    /// set-shaped design suggests, and it is what makes a type-shaped file — `Reading` has fields and
+    /// set declaration suggests, and it is what makes a type declaration — `Reading` has fields and
     /// no kinds — fail to open at all.
     struct Message: Codable, Equatable {
         let id: String
@@ -68,9 +68,9 @@ struct ApplicationDesign: Codable, Equatable {
         var fields: [MessageField]?
         var description: String?
 
-        /// One line of the review — the shape made visible rather than named:
+        /// One line of the review — the structure made visible rather than named:
         /// `Reading, Command, Heartbeat — one actor receives any one of them` for a set,
-        /// `counter: unsigned` for a type, and nothing for a stub, which states no shape yet.
+        /// `counter: unsigned` for a type, and nothing for a stub, which states no structure yet.
         var summary: String {
             if let kinds, !kinds.isEmpty {
                 return "\(kinds.joined(separator: ", ")) — one actor receives any one of them"
@@ -84,7 +84,7 @@ struct ApplicationDesign: Codable, Equatable {
         }
     }
 
-    /// A **member** of a type-shaped message, as the composition states it: `counter: unsigned`.
+    /// A **member** of a typed message, as the composition states it: `counter: unsigned`.
     struct MessageField: Codable, Equatable {
         let name: String
         var type: String?
@@ -100,7 +100,7 @@ struct ApplicationDesign: Codable, Equatable {
     let board: Board
     var resources: [Resource]?
     /// The **messages** the design declares: sets an actor receives as a variant, types it receives
-    /// whole, and stubs whose shape the fill writes. An actor's `message` names one of these by id,
+    /// whole, and stubs whose structure the fill writes. An actor's `message` names one of these by id,
     /// which is why the review shows the declaration beside the actor rather than the id alone.
     var messages: [Message]?
     let units: [Unit]
@@ -185,7 +185,7 @@ struct ApplicationDesign: Codable, Equatable {
         var isComponent: Bool { kind == "component" }
 
         /// One line of the review, saying what this unit *is*: a driver on a bus, a library, an actor on
-        /// a message, a stage that pulls and pushes. The shape is the part a reviewer checks — a unit
+        /// a message, a stage that pulls and pushes. The structure is the part a reviewer checks — a unit
         /// described only by its name is a unit the person cannot disagree with.
         var summary: String {
             switch kind {

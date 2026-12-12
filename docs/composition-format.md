@@ -51,7 +51,7 @@ Two things a strict parser does *not* do, and both are worth knowing:
   `resources` list or a facet block that is absent is simply absent (see *Omission* below), which is why
   a composition written to this document still parses in a reader that predates a newer optional field.
 
-## Shape at a glance
+## Structure at a glance
 
 ```yaml
 description: |            # the application in English (optional)
@@ -69,7 +69,7 @@ resources:                # the devices the application declares (optional)
     roles: [media.display]
     via: board
 
-messages:                 # the shapes stated once: the types and the sets (optional)
+messages:                 # the structures stated once: the types and the sets (optional)
   - id: screen_update
     kinds: [Reading, Gesture]
 
@@ -116,7 +116,7 @@ Every key of `ApplicationSpec`, in the order `render_composition` writes them:
 | `justification` | no | one line | why this framework, for the person confirming it |
 | `board` | **yes** | mapping | chip, BSP, HAL — see [`board`](#board) |
 | `resources` | no | list | the devices declared — see [`resources`](#resources) |
-| `messages` | no | list | the shapes stated once — types and sets — see [`messages`](#messages) |
+| `messages` | no | list | the structures stated once — types and sets — see [`messages`](#messages) |
 | `units` | **yes** | list | the units of work — see [`units`](#units) |
 | `wiring` | no | list of `a -> b` | the edges, by unit id — see [`wiring`](#wiring) |
 | `power` | no | mapping | `budget_mah`, `target_days` — see [Facets](#the-facets) |
@@ -230,10 +230,10 @@ quoted address means the same thing in every YAML parser and reads as text rathe
 
 ## `messages`
 
-The **shapes of the messages**, stated once. Most designs state none: a message is a `struct` whose
+The **structures of the messages**, stated once. Most designs state none: a message is a `struct` whose
 contents are a fact about whatever is at the other end of an edge — a device's reading, a frame, a
 screen's report — so the fill writes it inside the empty stub the scaffold emits. This block is where a
-design **states the shape instead**, so the fields it decided are carried into the stub rather than
+design **states the structure instead**, so the fields it decided are carried into the stub rather than
 re-decided there:
 
 ```yaml
@@ -293,7 +293,7 @@ and the mailbox still holds one type. What changes is the type — the scaffold 
 index), never the set itself. The set's `description` leads that type's doc comment in the header, exactly
 as a unit's description leads its class — read back off the tree, a set is the set the person stated.
 
-Rules hold a declaration to its own shape, each stated in the language of the thing it refuses:
+Rules hold a declaration to its own structure, each stated in the language of the thing it refuses:
 
 - **A set has at least two kinds, all distinct.** One kind is not a set — the unit already says that with
   `message: <kind>` — so it is refused rather than emitted as a variant of one alternative. A kind named
@@ -302,14 +302,14 @@ Rules hold a declaration to its own shape, each stated in the language of the th
   refused like any other declaration nothing references.
 - **A type is used by something.** A type — or a declared stub — that no actor receives, no stage carries
   and no set names is a type nothing can be sent, refused for the same reason.
-- **One shape, one id.** A declaration with both `kinds` and `fields` is asking for an alias and a
+- **One structure, one id.** A declaration with both `kinds` and `fields` is asking for an alias and a
   `struct` under one name, and is refused. So is an id that another declaration already has: an id is
   what a `message` resolves *by*, so two declarations sharing one would make every `message` that names it
   ambiguous.
 - **A name of its own.** The kinds become `struct`s, the set becomes a `std::variant` alias, and all of
   them live in the one `messages::` namespace — so a set id that normalises onto another declared name
   (`screen_update` beside a kind, bare message or port value named `ScreenUpdate`) would be one name for
-  two shapes, and is refused.
+  two structures, and is refused.
 
 What is **not** a collision is a **declaration reused elsewhere**, which is what the block is for: a
 **type** named by two actors (or by a stage's port) is one `struct` both ends share, a **kind** is a
@@ -380,23 +380,23 @@ mailbox holds, and that mailbox holds exactly **one** type: `spire::Actor<Messag
 single `Message`, `on_message` takes that one type, and the FreeRTOS queue behind it stores one
 fixed-size slot, so a ref can be sent that type and nothing else. An actor that reacts to several things
 — a reading, a command, a timer — therefore does **not** name them separately. It names the one type that
-carries all of them, and the *shape* of that type is where the several kinds live: a
+carries all of them, and the *structure* of that type is where the several kinds live: a
 `std::variant<Tick, Calibrate, Shutdown>`, or a struct with a tag and a union, dispatched inside the one
-`on_message`. So the composition names the **mailbox**, and the fill decides its shape — the
+`on_message`. So the composition names the **mailbox**, and the fill decides its structure — the
 `struct Tick {};` the scaffold writes into the shared `components/messages/include/messages.hpp` is
 written out as what the actor actually receives. The worked example fills one in, ten kinds deep — see
 [One mailbox type, many kinds](#one-mailbox-type-many-kinds--filled-in).
 
-The shape itself may be **stated** too: where a design declares a message **type** in
+The structure itself may be **stated** too: where a design declares a message **type** in
 [`messages`](#messages), the fields it named are written into that stub as the members of the `struct`,
 with the `type`s it gave carried verbatim. The mailbox is then concrete before the fill exists, and the
 fill's job narrows to what the actor *does* with each value — which is the difference between a stub that
 says what to write and one that says only that something must be written. The build plan the fill is
 handed lists those declared types too, with the members already in `messages.hpp`, so a fill that reads
-only its own unit's stub keeps each name and `type` as the design wrote it instead of reshaping what the
+only its own unit's stub keeps each name and `type` as the design wrote it instead of restructuring what the
 rest of the composition is compiled against.
 
-The other shape a composition may state is the **sum type** itself: when the several kinds are known
+The other structure a composition may state is the **sum type** itself: when the several kinds are known
 *when the design is written* — the caller and the callee of one conversation — they are declared once in
 [`messages`](#messages) as a **set**, and every actor that receives them says `message: <set id>`. Then
 the mailbox is a `std::variant` over the kinds from the start, and the fill is about what the actor does
@@ -475,7 +475,7 @@ Messaging has two facts that are easy to run together, and they are different me
 one unit may post to several. Both are ordinary here; neither is a broadcast. A third fact belongs to the
 *receiver* rather than to the edges: one mailbox may carry **several kinds**, and when the design knows
 which, they are declared once as a [`messages`](#messages) **set** and every actor that receives them
-names that one id. A fourth is the *shape* of a shared type: when the design knows the fields, it states
+names that one id. A fourth is the *structure* of a shared type: when the design knows the fields, it states
 them once as a [`messages`](#messages) **type**, and every actor that receives it — or every stage port
 that carries it — shares the one `struct` the scaffold writes from them.
 
@@ -505,7 +505,7 @@ refuses, because the name matches and the tag does not.
 
 This is where a message type is deliberately **unlike a resource**: a declared resource has **exactly one
 owner** ([rule 7](#what-validate-refuses)), because a device has one driver and one place its state lives.
-A message type may be any number of actors' message, because it is a *shape*, not a thing.
+A message type may be any number of actors' message, because it is a *structure*, not a thing.
 
 ### One sender, several receivers
 
@@ -631,7 +631,7 @@ The precondition and the seven rules:
 2. **Every actor states a `message`; every stage states a port.** An actor *is* a message type, and the
    compile cannot infer one; a stage with neither `pulls` nor `pushes` is nowhere in the chain. The rule
    is that the field is **stated** — one name. How many kinds of message that one type carries is its
-   *shape*: a fill-phase decision this rule never sees — unless the shape is declared, in which case the
+   *structure*: a fill-phase decision this rule never sees — unless the structure is declared, in which case the
    [`messages`](#messages) section is held to its own rules (a non-empty, unique id; at least two distinct
    kinds; and an id that does not collide with another declared name). See
    [An `actor`](#an-actor--the-actors-framework).
@@ -693,7 +693,7 @@ project builds something other than what is written in the file.
 ## A worked example
 
 `docs/example-composition.spire` is a complete, commented composition — a room air-quality monitor — and
-reading it against this document is the fastest way to see the format hold together. Its shape:
+reading it against this document is the fastest way to see the format hold together. Its structure:
 
 ```yaml
 framework: actors                     # a touch UI at human timescale
@@ -711,7 +711,7 @@ resources:
   - { name: sps30,       roles: [sensing.particulate],   bus: i2c, address: "0x69", via: library }
   - { name: sht20,       roles: [sensing.temperature, sensing.humidity], bus: i2c, address: "0x40", via: library }
 
-messages:                             # the shapes stated once: a type and a set
+messages:                             # the structures stated once: a type and a set
   - id: Reading                       # a type — the fields that cross the edge
     fields:
       - { name: pm_2_5, type: uint16, description: "PM2.5 as a raw count, µg/m³" }
@@ -760,7 +760,7 @@ The fill is where the kinds are named, *unless the design already named them*: w
 known at design time they are a declared [`messages`](#messages) set, and the scaffold writes the
 `std::variant` over them into the shared header itself — leaving the fill nothing to decide about the type
 and everything to decide about the routing. The rest of this section is the case where they are **not**
-declared, and the mailbox's shape is the fill's.
+declared, and the mailbox's structure is the fill's.
 
 The scaffold writes that one name as an empty struct in the **shared** header, with the units that named
 it:
@@ -776,7 +776,7 @@ struct SupervisorMessage {};
 ```
 
 The fill replaces the stub and declares the sub-messages beside it, because the kinds live in the type's
-**shape** and not in ten composition fields:
+**structure** and not in ten composition fields:
 
 ```cpp
 // components/messages/include/messages.hpp

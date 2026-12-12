@@ -488,7 +488,7 @@ struct BoardResourceFlowView: View {
         }
     }
 
-    /// One alternative, drawn as a capsule that fills in when it is the answer. The same shape as
+    /// One alternative, drawn as a capsule that fills in when it is the answer. The same structure as
     /// [`badge`], filled rather than tinted, because here the person is looking at *what is chosen* rather
     /// than at what is worth noticing.
     private func choiceButton(_ fork: Int, _ choice: Int, _ alternative: BriefChoice) -> some View {
@@ -509,7 +509,7 @@ struct BoardResourceFlowView: View {
         .help(alternative.additionLabel.isEmpty ? "" : "adds \(alternative.additionLabel)")
     }
 
-    /// A small capsule badge — the flow's one shape for "this is worth noticing" (`Needed`, the
+    /// A small capsule badge — the flow's one structure for "this is worth noticing" (`Needed`, the
     /// framework's name). Inlined rather than a shared component: it is a few lines and this flow is the
     /// only place that draws it.
     private func badge(_ text: String, tint: Color) -> some View {
@@ -806,7 +806,7 @@ struct BoardResourceFlowView: View {
     }
 
     /// One chosen resource as a read-only line — a check-mark, its name and roles, and how it is
-    /// reached — the same shape a part's resource takes, so the two read alike.
+    /// reached — the same structure a part's resource takes, so the two read alike.
     private func selectedResource(_ draft: ResourceDraft) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "checkmark.circle.fill")

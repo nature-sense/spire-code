@@ -31,7 +31,7 @@
 //! in `esp-idf-lib`, only `sht3x` — a different device with different commands) and because the
 //! bytes live in the `components/*/*.c` files those manifests exclude. So the two are asked
 //! **together**, and the seam labels which section is which: the facts for the bytes, `esp-idf-lib`
-//! for the shape.
+//! for the structure.
 //!
 //! `include_str!` rather than a directory scan: the point is to ship exactly these files, and a file
 //! that sits in the directory without an entry here is not shipped at all.

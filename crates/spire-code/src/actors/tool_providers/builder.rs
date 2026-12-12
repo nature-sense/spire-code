@@ -338,7 +338,7 @@ fn web_search_handler(name: String) -> ToolHandler {
     })
 }
 
-/// The ESP Component Registry tools. No actor behind them: a registry answer is fetched and shaped, and
+/// The ESP Component Registry tools. No actor behind them: a registry answer is fetched and structured, and
 /// nothing about it is state — the version a design reads today is the version the registry has today.
 fn registry_handler(name: String) -> ToolHandler {
     Arc::new(move |args| {

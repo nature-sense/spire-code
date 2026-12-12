@@ -4,7 +4,7 @@
 //! **The two ESP-IDF project types** — and the tooling that emits them.
 //!
 //! There are only two, and that is the point. After modelling the embedded side as a container plus
-//! applications plus HAL contracts plus BSPs, the shape that survived is the one ESP-IDF already
+//! applications plus HAL contracts plus BSPs, the structure that survived is the one ESP-IDF already
 //! has:
 //!
 //! 1. **A component library** ([`library_scaffold`]) — a project whose product is `components/*`:
@@ -400,7 +400,7 @@ pub fn library_scaffold(
 
 /// The **application** skeleton: a blank entry point, and the library it is built against.
 ///
-/// Nothing about the product is assumed — no actor owner, no wiring, no lifecycle. The shape of an
+/// Nothing about the product is assumed — no actor owner, no wiring, no lifecycle. The structure of an
 /// application belongs to the library it is built against, and that library states it in its hints;
 /// a scaffold that baked one in would be choosing the architecture for every product at once.
 ///
@@ -703,7 +703,7 @@ pub fn declared_idf_target(root: &Path) -> Option<String> {
     None
 }
 
-/// `CONFIG_IDF_TARGET="esp32s3"` out of an sdkconfig-shaped file, quoted or bare.
+/// `CONFIG_IDF_TARGET="esp32s3"` out of an sdkconfig-structured file, quoted or bare.
 fn sdkconfig_target(text: &str) -> Option<String> {
     text.lines().find_map(|line| {
         let value = line.trim().strip_prefix("CONFIG_IDF_TARGET=")?.trim();
@@ -1084,7 +1084,7 @@ fn messages_of(application: &ApplicationSpec) -> Vec<(String, Vec<String>)> {
 /// the design stated the member without saying what it carries.
 ///
 /// Empty when the design declared no type, which is the ordinary case: an edge's value is then the fill's to
-/// shape entirely, and nothing about the emitted plan changes.
+/// structure entirely, and nothing about the emitted plan changes.
 fn declared_message_types(application: &ApplicationSpec) -> Vec<String> {
     application
         .messages
@@ -1204,7 +1204,7 @@ fn message_sets_of(
 /// and for the same reason `main/CMakeLists.txt` is: a build file names the architecture — which
 /// framework, which library components, which fake — and a model that invented one would be writing
 /// the architecture it was handed rather than the code inside it. The stubs are the other half: they
-/// make the shape visible (where the class goes, how it is named, what its ports are) and they
+/// make the structure visible (where the class goes, how it is named, what its ports are) and they
 /// **compile as they stand**, which is what a starting point has to do.
 ///
 /// So per unit: `CMakeLists.txt` and `test/CMakeLists.txt` are **structural**; the header, the source
@@ -1338,7 +1338,7 @@ fn unit_component_files(application: Option<&ApplicationSpec>, library: &str) ->
 /// of a field it named without one, and the whole of a type it did not declare — because what crosses an
 /// edge is a fact about the device, the protocol or the screen at the other end, and neither the design
 /// nor the scaffold knows it. What the scaffold *can* state is which types exist, where they live and
-/// what the design said their shape is, and that is what makes every unit (generated from the same names)
+/// what the design said their structure is, and that is what makes every unit (generated from the same names)
 /// compile before anything has been filled in.
 ///
 /// The line above each type names the units that name it, which is a fact no reader of this file can
@@ -1735,7 +1735,7 @@ fn board_part_note(application: &ApplicationSpec, unit: &Unit) -> String {
 ///
 /// `None` for a `component`, which is the **library's** — the same distinction
 /// [`ComponentKind::is_library_component`] draws for `add_component`, and the reason nothing below has to
-/// invent a shape for one. Every caller filters on this before a file is generated, so an actor and a
+/// invent a structure for one. Every caller filters on this before a file is generated, so an actor and a
 /// stage are the only kinds a per-unit file is ever made for.
 fn unit_component_kind(unit: &Unit) -> Option<ComponentKind> {
     match unit.kind {
@@ -1785,8 +1785,8 @@ impl UnitPort {
     /// out — the framework's in-behavior and out-event, which is exactly the pair a chain links with
     /// `>>`.
     fn port_type(&self) -> String {
-        let shape = if self.incoming { "Pushable" } else { "Pusher" };
-        format!("ramen::{shape}<{}>", self.value_type())
+        let structure = if self.incoming { "Pushable" } else { "Pusher" };
+        format!("ramen::{structure}<{}>", self.value_type())
     }
 
     /// The message type this port carries, as the shared-types header names it: `messages::Frames`.
@@ -1829,7 +1829,7 @@ fn unit_ports(unit: &Unit) -> Vec<UnitPort> {
     ports
 }
 
-/// A unit's **class**, as the file the fill starts from: the shape the reviewed design gave it, with a
+/// A unit's **class**, as the file the fill starts from: the structure the reviewed design gave it, with a
 /// `TODO` where its work goes.
 ///
 /// It compiles as it stands, which is the property `add_component`'s stubs have and the reason this one
@@ -1843,7 +1843,7 @@ fn unit_header(application: &ApplicationSpec, unit: &Unit, kind: ComponentKind) 
         ComponentKind::Actor => actor_unit_header(application, unit),
         ComponentKind::Stage => stage_unit_header(unit),
         // A driver or a library is the **library's**: `unit_component_kind` maps neither to a unit, and
-        // `component_files` is what writes those headers. Empty rather than a shape for a directory this
+        // `component_files` is what writes those headers. Empty rather than a structure for a directory this
         // module does not emit.
         ComponentKind::Driver | ComponentKind::Library => String::new(),
     }
@@ -1853,7 +1853,7 @@ fn unit_header(application: &ApplicationSpec, unit: &Unit, kind: ComponentKind) 
 ///
 /// The description a person wrote in `composition.spire` travels into the generated header **verbatim**
 /// (bar the comment markers), so the person codes against their own sentence rather than a scaffold's
-/// paraphrase of it. Used for a unit's `description` and for a message-set's; the same shape writes the
+/// paraphrase of it. Used for a unit's `description` and for a message-set's; the same structure writes the
 /// application-wide one into `main/`.
 pub fn doc_lines(text: &str) -> String {
     text.lines()
@@ -2067,7 +2067,7 @@ namespace {ident} {{
 /// which describes this actor rather than claiming anything about its fields. Everything the actor *does*
 /// is the `on_message` below.
 ///
-/// What is fixed is the shape, and the shape is the framework's:
+/// What is fixed is the structure, and the structure is the framework's:
 ///
 {receives}
 ///  * `on_message` runs on the **actor's own task**: it may take as long as this actor needs and holds
@@ -2105,7 +2105,7 @@ protected:
 
 /// A **stage**'s header: one port per edge, typed by the value that crosses it.
 ///
-/// The shape is the framework's: pushing is synchronous and inline, so one task runs the whole chain, the
+/// The structure is the framework's: pushing is synchronous and inline, so one task runs the whole chain, the
 /// value arrives at this stage's own behaviour, and the chain is a DAG — never a cycle, which would be
 /// unbounded recursion on one stack.
 fn stage_unit_header(unit: &Unit) -> String {
@@ -2157,7 +2157,7 @@ namespace {ident} {{
 ///
 /// and `main/` is where they are wired to the rest of the chain. The code between them is the fill's.
 ///
-/// What is fixed is the shape, and the shape is the framework's:
+/// What is fixed is the structure, and the structure is the framework's:
 ///
 ///  * **pushing is synchronous and inline**: one task runs the whole chain, so this stage's behaviour runs
 ///    on whoever pushed into it, and the chain is a DAG — never a cycle, which would be unbounded
@@ -2213,7 +2213,7 @@ public:
 /// For an actor: the peers the design names are spawned first as recording doubles, the actor is
 /// constructed with their refs, it starts, and its mailbox takes the message the design named. For a
 /// stage: every port is there, carries the value that crosses that edge, and the links compile. Both
-/// are claims about the shape the scaffold wrote — the only thing it can claim — and both fail loudly
+/// are claims about the structure the scaffold wrote — the only thing it can claim — and both fail loudly
 /// when a rename on one side of a boundary is not matched on the other.
 fn unit_test(application: &ApplicationSpec, unit: &Unit, kind: ComponentKind) -> String {
     match kind {
@@ -2229,7 +2229,7 @@ fn unit_test(application: &ApplicationSpec, unit: &Unit, kind: ComponentKind) ->
 /// scheduler.
 ///
 /// The peers are spawned **first**, as recording doubles, and their refs are handed to this actor
-/// exactly as `main/` hands them over. That is what keeps the test and the header one shape: a header
+/// exactly as `main/` hands them over. That is what keeps the test and the header one structure: a header
 /// that takes a peer's ref and a test that spawns with no arguments cannot both be right, and the
 /// scaffold no longer writes the second.
 ///
@@ -2371,7 +2371,7 @@ fn stage_unit_test(unit: &Unit) -> String {
 
 // `{id}`'s **host test** — the stage, and the two ends of the chain it sits in, on this machine.
 //
-// The scaffold's own cases are about the **shape**: every port the design named is declared, it carries the
+// The scaffold's own cases are about the **structure**: every port the design named is declared, it carries the
 // value that crosses that edge, and the `>>` links compile in the direction the value travels. What this
 // stage *makes* of a value is the fill's, and the cases for it belong here too — a push, and what arrived
 // downstream — because pushing is **synchronous and inline**: by the time the push returns, this stage has run.
@@ -2419,7 +2419,7 @@ int main() {{
     if let Some(incoming) = ports.iter().find(|port| port.incoming) {
         text.push_str(&format!(
             "\n    // Something that pushes the value this stage pulls, wired to its in-port. `main/` wires the\n\
-             \x20   // real one; this is the shape of that line.\n\
+             \x20   // real one; this is the structure of that line.\n\
              \x20   ramen::Pusher<{value_type}> upstream;\n\
              \x20   upstream >> stage.{member};\n",
             value_type = incoming.value_type(),
@@ -2727,7 +2727,7 @@ const BOARD_SUPPORT_HEADERS: &[&str] = &[
 /// Whether the composition written into `main/` reaches for board support at all.
 ///
 /// Read from the **sources on disk**, so it answers the question the composition actually poses rather
-/// than the one the plan meant to pose. Two shapes count as reaching for it: an `#include` of a
+/// than the one the plan meant to pose. Two structures count as reaching for it: an `#include` of a
 /// board-support header (the table above), or the BSP's own API prefix `bsp_` — a use, whatever header
 /// the declaration came in through.
 ///
@@ -2873,7 +2873,7 @@ fn type_names(id: &str) -> Vec<String> {
     names
 }
 
-/// Whether `text` declares a `class`/`struct` called `name` — the shape a re-declared component takes.
+/// Whether `text` declares a `class`/`struct` called `name` — the structure a re-declared component takes.
 /// The name has to **end** at the match, so `class Sps30x` is a different type and not one of these.
 fn declares_a_type(text: &str, name: &str) -> bool {
     ["class ", "struct "].iter().any(|keyword| {
@@ -2923,7 +2923,7 @@ fn collect_source_text(dir: &Path, into: &mut String) {
 ///
 /// `set(...)` rather than a comment, deliberately, and for the reason the project type is stated the
 /// same way: the composition this application will contain is one framework's idiom, and a reader that
-/// had to *infer* which one from the shape of `main/` would be guessing at exactly the thing the
+/// had to *infer* which one from the structure of `main/` would be guessing at exactly the thing the
 /// composition states.
 fn framework_block(framework: Option<ApplicationFramework>) -> String {
     match framework {
@@ -3074,7 +3074,7 @@ fn collect_headers(dir: &Path, prefix: &Path, found: &mut Vec<(String, String)>)
 /// it what to call or how to include it: the header is the contract, and this is where it is written
 /// down. Every section names its include path, for the same reason it spells out the class.
 ///
-/// Bounded per header, because a prompt is not a filing cabinet: the *shape* is what the composition
+/// Bounded per header, because a prompt is not a filing cabinet: the *structure* is what the composition
 /// needs, and a header long enough to overflow is a component whose interface is the problem.
 pub fn component_apis(root: &Path, application: &ApplicationSpec) -> String {
     const PER_HEADER: usize = 1800;
@@ -3187,7 +3187,7 @@ pub fn composition_block(application: &ApplicationSpec) -> String {
         }
 
         // The other half of the same lesson, and it cost the loop a build: a component that is **to be
-        // written** has a header that is a shape and a `TODO` — no constructor, no methods, nothing to
+        // written** has a header that is a structure and a `TODO` — no constructor, no methods, nothing to
         // call, because the protocol is the part no scaffold can write. A run wrote
         // `RollingAverage{window}` and `.push(...)` against such a header and the application could not
         // compile until a protocol existed; a composition that does not build is not a starting point, a
@@ -3208,7 +3208,7 @@ pub fn composition_block(application: &ApplicationSpec) -> String {
         if !stubs.is_empty() {
             let verb = if stubs.len() == 1 { "has" } else { "have" };
             text.push_str(&format!(
-                "\n**{} {verb} no API yet.** Each header in the library is a shape and a `TODO` — no \
+                "\n**{} {verb} no API yet.** Each header in the library is a structure and a `TODO` — no \
                  constructor, no method, nothing to call. Do **not** invent one: write the composition so \
                  that it **compiles as it stands**, with a `// TODO: <what this unit will do with it>` \
                  where the call belongs, and let everything else in that unit be real code. A `TODO` may \
@@ -3301,7 +3301,7 @@ pub fn composition_block(application: &ApplicationSpec) -> String {
         } else {
             String::new()
         };
-        let shape = match unit.kind {
+        let structure = match unit.kind {
             UnitKind::Actor => format!(
                 "actor on `{}`{}, to `components/{id}/include/{id}.hpp`",
                 unit.message.as_deref().unwrap_or("?"),
@@ -3316,12 +3316,12 @@ pub fn composition_block(application: &ApplicationSpec) -> String {
                 format!("stage: pulls {pulls}")
             }
         };
-        text.push_str(&format!("- `{}` — {shape}{uses}{target}\n", unit.id));
+        text.push_str(&format!("- `{}` — {structure}{uses}{target}\n", unit.id));
     }
 
-    // The **declared message types** — the shapes the design stated rather than left to the fill. Their
+    // The **declared message types** — the structures the design stated rather than left to the fill. Their
     // members are already in `messages.hpp`, which a fill reading only its own unit's stub would never
-    // know: it would treat a stated field as its own to invent, and rename or reshape what the rest of the
+    // know: it would treat a stated field as its own to invent, and rename or restructure what the rest of the
     // composition is compiled against. The sentence about the fields in the layout below then reads as one
     // rule with one exception rather than as two.
     let declared = declared_message_types(application);
@@ -3337,7 +3337,7 @@ pub fn composition_block(application: &ApplicationSpec) -> String {
     }
 
     // The **message-sets** — an inbox that takes more than one kind of message. Stated for the same
-    // reason the devices are: the set is a shape the scaffold *derived* (a `std::variant` of its kinds),
+    // reason the devices are: the set is a structure the scaffold *derived* (a `std::variant` of its kinds),
     // and a fill that does not know that will read `on_message` as if one kind arrived.
     //
     // Guarded on the **sets**, not on the block: a design may declare only types, and a heading with
@@ -3389,11 +3389,11 @@ pub fn composition_block(application: &ApplicationSpec) -> String {
             "\n**Write each {unit_word} as its own component.** Every one of them is already there, one \
              directory each:\n\
              - `components/<{unit_word}>/include/<{unit_word}>.hpp` — the class, left as a stub \
-             with the shape the design named: **fill it in** rather than writing a class of your own somewhere \
+             with the structure the design named: **fill it in** rather than writing a class of your own somewhere \
              else;\n\
              - `components/<{unit_word}>/src/<{unit_word}>.cpp` — whatever is not a template;\n\
              - `components/<{unit_word}>/test/<{unit_word}>_test.cpp` — the cases, of which the scaffold wrote \
-             one shape check;\n\
+             one structure check;\n\
              - `components/<{unit_word}>/CMakeLists.txt` and its `test/CMakeLists.txt` are already written and \
              are **structural**: do not edit them.\n\
              The **shared types are the composition's**: every type the design names on an edge goes in \
@@ -3581,7 +3581,7 @@ component library rather than being written again here.
 ```
 CMakeLists.txt            the idf.py project root, and `set(SPIRE_PROJECT_STRUCTURE idf_application)`
                           — plus `set(SPIRE_APPLICATION_FRAMEWORK …)` when the composition states one
-                          one, so the shape of the composition is stated rather than inferred
+                          one, so the structure of the composition is stated rather than inferred
 sdkconfig.defaults        what this product itself decides
 main/main.cpp             the entry point: spawn, wire, start — and the board facts, which belong to
                           the application and to nothing else
@@ -3629,7 +3629,7 @@ fn application_readme(project_name: &str, library: &str, designed: bool) -> Stri
         format!("the component library at `{}`", library.trim())
     };
     // A designed application says so, and names the composition: a reader who wants to know why
-    // `main/` is shaped the way it is should be one file away from the answer — and should be told
+    // `main/` is structured the way it is should be one file away from the answer — and should be told
     // **which** of the two files to edit, because editing the record instead of the source is a
     // change that gets read back over without complaint.
     let design = if designed {
@@ -3925,7 +3925,7 @@ fn unit_component_refusal(kind: ComponentKind) -> String {
 
 /// A component's files, as a **stub for the model to fill**.
 ///
-/// Pure — nothing here touches the filesystem — so the shape can be asserted in a test and
+/// Pure — nothing here touches the filesystem — so the structure can be asserted in a test and
 /// [`add_component`] is nothing but "check the library, then write these".
 ///
 /// `kind` decides the skeleton, and the two skeletons do not resemble each other: a driver gets a
@@ -4025,7 +4025,7 @@ fn driver_files(ident: &str, bus_name: &str) -> Result<Vec<ScaffoldFile>, String
             )),
             // Structural: this is the component's **seam**, and the tool owns it. A protocol that
             // edited its own bus layer would be a protocol no host test could stand in for — and
-            // the fake below is possible only because this file is one known shape.
+            // the fake below is possible only because this file is one known structure.
             structural: true,
             ..Default::default()
         },
@@ -4243,8 +4243,8 @@ pub fn component_scope(root: &Path, name: &str) -> Vec<std::path::PathBuf> {
 /// Where a component's **public header** is, relative to `components/<ident>/`.
 ///
 /// **One layout, for every kind**: a component publishes a flat `include/<ident>.hpp`, included as
-/// `<ident>.hpp` — the same shape the library's own components use, so a unit is reached exactly the way a
-/// driver or a library is. The framework's own components are the same shape — flat headers — and are
+/// `<ident>.hpp` — the same structure the library's own components use, so a unit is reached exactly the way a
+/// driver or a library is. The framework's own components are the same structure — flat headers — and are
 /// simply not written through here.
 fn component_header_relpath(_kind: ComponentKind, ident: &str) -> String {
     format!("include/{ident}.hpp")
@@ -4263,14 +4263,14 @@ fn component_header_relpath(_kind: ComponentKind, ident: &str) -> String {
 ///    — [`unit_edit_request`] answers it first;
 ///  * the component's **public header as it stands** — the contract its sources and its test have to
 ///    match while one of them is being rewritten;
-///  * the invariants of the shape, which are **the kind's**: a driver owns a handle and returns false;
+///  * the invariants of the structure, which are **the kind's**: a driver owns a handle and returns false;
 ///    a library is pure and holds no state;
 ///  * what the user knows, which is the part no code can supply;
 ///  * **reference material** retrieved for the device (`reference`) — facts about the device that
 ///    came from the knowledge store rather than from a person. It stands in for the user's words
 ///    when there are none, and is a source of facts exactly as they are. It arrives as **labelled
 ///    sections** and the labels are load-bearing: one section is this part's own protocol (where the
-///    bytes come from), another is somebody else's driver for a comparable device (where the shape
+///    bytes come from), another is somebody else's driver for a comparable device (where the structure
 ///    comes from, and the commands must not). The framing below says so rather than leaving the
 ///    distinction to headings a model would have to infer;
 ///  * how the answer will be checked.
@@ -4317,7 +4317,7 @@ pub fn component_edit_request(
     // application carries, not from a device's datasheet: its message (or the values on its edges), its
     // state and the peers it names are all in the composition, and the types it shares with the rest of
     // the composition are shared because the edge owns them. So it is answered by [`unit_edit_request`]
-    // and never reaches the device-shaped request below — `library_hints` is a *library's* architecture,
+    // and never reaches the device-structured request below — `library_hints` is a *library's* architecture,
     // and a unit's architecture is the design. This is the same distinction `add_component` draws, made
     // for a *different* question: a unit is not installed by hand, but it **is** editable.
     if matches!(kind, ComponentKind::Actor | ComponentKind::Stage) {
@@ -4390,11 +4390,11 @@ pub fn component_edit_request(
              The two kinds of section are not interchangeable:\n\n\
              - **This part's own protocol** is where the command words, the framing and the checksum \
              come from — use its bytes.\n\
-             - **Somebody else's driver for a comparable device** gives the shape: how such a driver \
+             - **Somebody else's driver for a comparable device** gives the structure: how such a driver \
              names things, how it talks to the bus, how it reports. That is *not* the bytes — a \
              comparable part's command word looks right and is wrong, so take its idiom and not its \
              commands.\n\n\
-             If no section states this part's own protocol, you have the shape and **not** the bytes: \
+             If no section states this part's own protocol, you have the structure and **not** the bytes: \
              write no command word, no register address and no checksum you were not given, and say \
              which fact you were missing. If a section describes a different part than the one you \
              are writing, say so rather than writing the wrong protocol.\n\n{reference}\n\n"
@@ -4430,7 +4430,7 @@ pub fn component_edit_request(
 /// stating that part's own protocol. See `resources/device-facts/` and `rag_bundle`.
 pub const DEVICE_FACTS_DOMAIN: &str = "device-facts";
 
-/// The domain a driver's **shape** is looked up in: somebody else's driver for a comparable device,
+/// The domain a driver's **structure** is looked up in: somebody else's driver for a comparable device,
 /// which is what gives the API surface and the bus idiom rather than the bytes.
 pub const DRIVER_PRECEDENTS_DOMAIN: &str = "esp-idf-lib";
 
@@ -4451,7 +4451,7 @@ pub struct DeviceLookups {
 /// **Two, because neither corpus answers both questions.** `device-facts` is asked for the part
 /// number — it is the only source that can state the command words, the framing and the checksum for
 /// *this* device. `esp-idf-lib` is asked in prose — "has somebody written this device, and how is it
-/// driven" — which is where the API shape and the bus idiom come from. Asking one corpus for both is
+/// driven" — which is where the API structure and the bus idiom come from. Asking one corpus for both is
 /// what produced the failure this pair exists to avoid: a library that carries `sht3x` and not
 /// `sht20` answers a `sht20` query with a *different* device's commands, and the bytes that would
 /// settle it are in the `components/*/*.c` files its manifest excludes on purpose.
@@ -4493,7 +4493,7 @@ pub fn format_retrieved_chunks(chunks: &[RagChunkResult]) -> String {
 pub enum ReferenceRole {
     /// The device's own protocol: command words, framing, checksum. Authoritative for the bytes.
     DeviceFacts,
-    /// A driver for a comparable device: the API shape and the bus idiom — and **not** its commands.
+    /// A driver for a comparable device: the API structure and the bus idiom — and **not** its commands.
     DriverPrecedent,
 }
 
@@ -4505,7 +4505,7 @@ impl ReferenceRole {
         match self {
             ReferenceRole::DeviceFacts => "The device's own protocol, from the device-facts corpus",
             ReferenceRole::DriverPrecedent => {
-                "Somebody else's driver for a comparable device — the shape, not the commands"
+                "Somebody else's driver for a comparable device — the structure, not the commands"
             }
         }
     }
@@ -4538,7 +4538,7 @@ pub fn format_retrieved_reference(sections: &[(String, &[RagChunkResult])]) -> S
 
 /// Chunks as markdown blocks under a source-path heading at `heading`, empty chunks dropped.
 ///
-/// The one place the shape of a retrieved chunk is decided, so the single-corpus formatter and the
+/// The one place the structure of a retrieved chunk is decided, so the single-corpus formatter and the
 /// labelled reference cannot drift apart in how they present a source.
 fn format_chunks_at(chunks: &[RagChunkResult], heading: &str) -> String {
     let mut out = String::new();
@@ -4575,7 +4575,7 @@ fn component_kind_for_prompt(root: &Path, ident: &str) -> ComponentKind {
 /// The request a **unit** of an application — an actor or a ramen stage — is written from.
 ///
 /// A unit's request is not a device's. Everything a model needs to write one is the **reviewed design**
-/// the application carries, the user's words, and the shape the framework fixes — so this reads the design
+/// the application carries, the user's words, and the structure the framework fixes — so this reads the design
 /// back out of the tree ([`read_application`]), finds the unit in it, and hands over:
 ///
 ///  * the **composition** as a whole, rendered as YAML — the units, the wiring and the board facts, so
@@ -4674,7 +4674,7 @@ fn unit_edit_request(
 
 /// One unit's **slice of the design**, as the prompt's own reading of it.
 ///
-/// The whole composition is in the prompt as YAML, but YAML is a file's shape; this is the answer to the
+/// The whole composition is in the prompt as YAML, but YAML is a file's structure; this is the answer to the
 /// question a model actually has while writing one unit — *what is fixed about this one* — stated in the
 /// framework's terms. An actor's `sends_to` names the **receiver's** message type, which is the fact that
 /// makes an edge compile or not, and it is resolved here rather than left for the model to rediscover
@@ -4903,7 +4903,7 @@ This unit, as the design states it:
 
 {what_the_user_says}
 
-## The shape this component has to keep
+## The structure this component has to keep
 
 * it is a `spire::Actor` over the message **the design named** — never a type it invents. A sender
   elsewhere holds `ActorRef` of that same type and posts it, so the declaration in the header is the
@@ -4947,7 +4947,7 @@ message** and the state it holds across them:
 
 * the scaffold test **already spawns a recording double for every peer the header names**, in the order
   the constructor takes them, and passes their refs at `spawn` — so its `spawn<...>(...)` call matches
-  the header's constructor by construction. Keep that shape: a peer added to the header needs its double
+  the header's constructor by construction. Keep that structure: a peer added to the header needs its double
   in the test, and the refs go in the same order as the parameters. The library's
   `components/actors/test/actors_test.cpp` (`an_actor_can_send_to_another`, `sink` before `sampler`) is
   the worked example;
@@ -4977,7 +4977,7 @@ message** and the state it holds across them:
     )
 }
 
-/// A **ramen stage**'s request: what it pulls, what it pushes, and the shape a stage keeps.
+/// A **ramen stage**'s request: what it pulls, what it pushes, and the structure a stage keeps.
 fn stage_unit_edit_request(
     root: &Path,
     ident: &str,
@@ -5030,7 +5030,7 @@ This unit, as the design states it:
 
 {what_the_user_says}
 
-## The shape this component has to keep
+## The structure this component has to keep
 
 * it is a **stage** — a class the framework calls **inline**, on the producer's own stack, when a value is
   pushed to it. The chain is synchronous, so the body must be **bounded**: no blocking, no waiting for
@@ -5075,7 +5075,7 @@ out:
     )
 }
 
-/// A **driver**'s request: the seam, the register read, and the shape a protocol keeps.
+/// A **driver**'s request: the seam, the register read, and the structure a protocol keeps.
 fn driver_edit_request(
     root: &Path,
     ident: &str,
@@ -5129,7 +5129,7 @@ in `components/{ident}/src/{ident}.cpp` — a separate file you are given on its
 
 {what_the_user_knows}
 
-## The shape this component has to keep
+## The structure this component has to keep
 
 * it owns its **bus handle** and takes no board facts — pins, ports and addresses belong to the
   application, because they are the board's, and a protocol that hardcodes them works on exactly one
@@ -5202,7 +5202,7 @@ in `components/{ident}/src/{ident}.cpp` — a separate file you are given on its
 
 {what_the_user_knows}
 
-## The shape this component has to keep
+## The structure this component has to keep
 
 * it is **pure**: the same inputs give the same outputs. No global mutable state, no hidden
   configuration, no one-shot initialisation — two callers must not be able to interfere, and a test
@@ -5243,7 +5243,7 @@ outputs:
 
 /// What a component's **host test** did when it was compiled.
 pub struct HostTestBuild {
-    /// Compile errors, grouped by file — the shape the modify spine compares.
+    /// Compile errors, grouped by file — the structure the modify spine compares.
     pub build_errors: crate::build::autofix::ErrorsByFile,
     /// Whether it compiled. `false` means nothing was re-linked.
     pub success: bool,
@@ -5804,7 +5804,7 @@ mod tests {
     /// is given.
     ///
     /// Pinned because this prompt *is* the feature: a protocol can only be written from the library's
-    /// architecture, the seam, the header it has to match, the shape's invariants, what the user
+    /// architecture, the seam, the header it has to match, the structure's invariants, what the user
     /// knows, and how the answer will be checked. A section that quietly stopped being included would
     /// show up as a plausible driver that ignores the library, or invents an exchange its device does
     /// not answer.
@@ -5844,7 +5844,7 @@ mod tests {
         assert!(request.contains("do not edit that file"), "{request}");
         // 3. the header as it stands — the contract the sources must match.
         assert!(request.contains("class Sps30 {"), "{request}");
-        // 4. the invariants of the shape.
+        // 4. the invariants of the structure.
         assert!(request.contains("takes no board facts"), "{request}");
         assert!(request.contains("returning false"), "{request}");
         // 5. what the user knows.
@@ -5996,7 +5996,7 @@ mod tests {
         // The header as it stands — the contract the source and the test have to match.
         assert!(request.contains("class AirQuality"), "{request}");
         // The constructor's signature is pinned to `main/`'s call — this edit may move its *body* to the
-        // source, never its parameters — and the scaffold test's double per peer is named as the shape
+        // source, never its parameters — and the scaffold test's double per peer is named as the structure
         // that has to stay. This is the failure the build gate used to catch only at compile time.
         assert!(
             request.contains("the constructor's parameters are already fixed by `main/`"),
@@ -6045,7 +6045,7 @@ mod tests {
         use crate::build::application_spec::{examples, parse_spec};
 
         // The PM2.5 meter with the board's display declared as a device, and `view` reaching it — the
-        // shape a UI unit has: it draws on a display the BSP already drives.
+        // structure a UI unit has: it draws on a display the BSP already drives.
         let spec = parse_spec(
             &examples::PM25_METER
                 .replace(
@@ -6313,7 +6313,7 @@ mod tests {
         assert!(request.contains("components/sht3x/sht3x.h"), "{request}");
         assert!(request.contains("0x2400"), "{request}");
         // The two kinds of section are told apart *in the prompt*, not only in the headings. The
-        // point of retrieving a comparable driver is to take its shape, and its command words are the
+        // point of retrieving a comparable driver is to take its structure, and its command words are the
         // one thing in it that must not be copied — so the prompt has to say which is which, and what
         // to do when only the second kind came back.
         assert!(request.contains("take its idiom"), "{request}");
@@ -6332,7 +6332,7 @@ mod tests {
     /// This is why the reference is two labelled sections rather than one blob of retrieved text: a
     /// `sht20` edit shown only `esp-idf-lib` reads `sht3x`'s `0x2400`, which is not a missing answer
     /// but a plausible wrong one. Naming one section as the device's own protocol is what lets the
-    /// model take the command words from there and only the shape from the other — and an *absent*
+    /// model take the command words from there and only the structure from the other — and an *absent*
     /// section must not appear at all, because an empty heading reads as "the device's protocol is:
     /// nothing", which is a claim, not a gap.
     #[test]
@@ -6488,7 +6488,7 @@ mod tests {
         );
     }
 
-    /// A **library** component is the other shape: five files, no seam, no fake, no `REQUIRES`.
+    /// A **library** component is the other structure: five files, no seam, no fake, no `REQUIRES`.
     ///
     /// The two kinds do not resemble each other, and this is the assertion that says so. A library
     /// that arrived with a bus seam would be a filter that had been handed a device to talk to — and
@@ -6605,7 +6605,7 @@ mod tests {
     }
 
     /// The generated tree is **flat**: every component an application scaffold writes publishes
-    /// `include/<name>.hpp`, included as `<name>.hpp` — the same shape a driver or a library uses, so a
+    /// `include/<name>.hpp`, included as `<name>.hpp` — the same structure a driver or a library uses, so a
     /// unit is reached exactly the way a library component is. The framework's own components are the one
     /// exception (they publish a namespace of headers), and they are not application-generated.
     #[test]
@@ -6841,7 +6841,7 @@ mod tests {
 
     /// Asserting the *absence* is the half that matters.
     #[test]
-    fn each_kind_is_told_about_its_own_shape() {
+    fn each_kind_is_told_about_its_own_structure() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();
         std::fs::write(
@@ -6913,7 +6913,7 @@ mod tests {
         assert!(!request.contains("no register address"), "{request}");
     }
 
-    /// Compile errors are read out of the compiler's **own output** — clang's and gcc's shared shape
+    /// Compile errors are read out of the compiler's **own output** — clang's and gcc's shared structure
     /// — and only errors are counted.
     ///
     /// Pinned because this is the number the modify spine compares to decide whether to keep or roll
@@ -7018,7 +7018,7 @@ gmake[2]: *** [CMakeFiles/sps30_test.dir/all] Error 2
             );
         }
 
-        // **Provided, not chosen.** The harness is the shape an application would otherwise inherit,
+        // **Provided, not chosen.** The harness is the structure an application would otherwise inherit,
         // and the library's own CMakeLists is what builds it: neither reaches for a framework.
         let harness = out
             .files
@@ -7059,7 +7059,7 @@ gmake[2]: *** [CMakeFiles/sps30_test.dir/all] Error 2
     }
 
     /// An application is a **blank** entry point and a dependency on a library — not a composition.
-    /// The shape of a product belongs to the library it is built against.
+    /// The structure of a product belongs to the library it is built against.
     #[test]
     fn an_application_is_blank_and_names_its_library() {
         let out = application_scaffold("pm25-meter", &[], "../sensors", None).expect("scaffolds");
@@ -7336,7 +7336,7 @@ gmake[2]: *** [CMakeFiles/sps30_test.dir/all] Error 2
         }
     }
     /// **An actor with peers is constructed with their refs**, and its host test spawns a recording
-    /// double for each — the shape the fill used to have to repair by hand.
+    /// double for each — the structure the fill used to have to repair by hand.
     ///
     /// The failure this pins: the scaffold spawned every actor with no constructor arguments, and the
     /// fill added a peer ref to the header without touching the test. The host test then stopped
@@ -7501,7 +7501,7 @@ gmake[2]: *** [CMakeFiles/sps30_test.dir/all] Error 2
         );
     }
 
-    /// A design that **states a message's shape**: the fields that cross the edge are the design's, so they
+    /// A design that **states a message's structure**: the fields that cross the edge are the design's, so they
     /// arrive in the stub as members rather than as a `TODO`. The `type` is carried **verbatim** — the
     /// scaffold never parses it — and the part the design left unsaid stays a `TODO` rather than a guess
     /// that would compile and lie.
@@ -7512,7 +7512,7 @@ gmake[2]: *** [CMakeFiles/sps30_test.dir/all] Error 2
         let spec = parse_spec(
             r#"{
               "framework": "actors",
-              "justification": "a reading whose shape the design states rather than leaving to the fill",
+              "justification": "a reading whose structure the design states rather than leaving to the fill",
               "board": { "chip": "esp32s3", "bsp": "m5stack_core_s3" },
               "messages": [
                 { "id": "Reading",
@@ -7780,7 +7780,7 @@ gmake[2]: *** [CMakeFiles/sps30_test.dir/all] Error 2
             "{text}"
         );
         // And **which of them have no API yet** — the boundary the first *build* found. A stub's header
-        // is a shape and a `TODO`, so a composition that calls it cannot compile; the rule is stated once
+        // is a structure and a `TODO`, so a composition that calls it cannot compile; the rule is stated once
         // rather than left for the model to discover at a build it never sees.
         assert!(
             text.contains("**`sps30`, `sht20` have no API yet.**")
@@ -7788,7 +7788,7 @@ gmake[2]: *** [CMakeFiles/sps30_test.dir/all] Error 2
                 && text.contains("compiles as it stands"),
             "{text}"
         );
-        // The shape that actually compiles, learned from the run that followed the rule too literally:
+        // The structure that actually compiles, learned from the run that followed the rule too literally:
         // `Sps30{/* TODO: bus handle */}` is an empty brace list where an argument belongs, and it does
         // not build either.
         assert!(
@@ -9075,7 +9075,7 @@ gmake[2]: *** [CMakeFiles/sps30_test.dir/all] Error 2
         let root = tempfile::tempdir().unwrap();
         std::fs::write(
             root.path().join(COMPOSITION_FILE),
-            // It parses: every shape and every name is well-formed. What is wrong is the *composition*
+            // It parses: every structure and every name is well-formed. What is wrong is the *composition*
             // — an actor that states no message, and an edge to a unit that is not in the spec.
             "framework: actors\n\
              board:\n  chip: esp32s3\n\

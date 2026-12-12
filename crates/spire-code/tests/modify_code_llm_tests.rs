@@ -95,7 +95,7 @@ fn project() -> (tempfile::TempDir, std::path::PathBuf) {
     (tmp, file)
 }
 
-/// What `modify/code` is asked to do, shaped as the UI sends it.
+/// What `modify/code` is asked to do, structured as the UI sends it.
 fn request(root: &std::path::Path, scope: &[&std::path::Path]) -> serde_json::Value {
     serde_json::json!({
         "path": root.to_string_lossy(),

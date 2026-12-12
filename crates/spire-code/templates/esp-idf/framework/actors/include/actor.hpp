@@ -19,7 +19,7 @@ namespace spire {
 /// between two actors is a queue's order rather than a call stack's.
 ///
 /// **Which to reach for.** *Streaming* — frames, samples, readings, a pipeline — is the dataflow
-/// shape, and it is simpler and faster there. *Many interacting agents* — a thing that reacts to
+/// structure, and it is simpler and faster there. *Many interacting agents* — a thing that reacts to
 /// commands, timers and events from several sources, holding state of its own — is this one's. Both
 /// stand on `spire::Task`; neither knows the other exists, and the components they use know neither.
 ///

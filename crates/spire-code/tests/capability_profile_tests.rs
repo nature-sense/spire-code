@@ -16,7 +16,7 @@ use spire_code::platform::Platform;
 use spire_core::actors::{Actor, MemoryGraphActor, MemoryGraphMessage};
 use tokio::sync::{mpsc, oneshot};
 
-/// A `MemoryGraphActor` over a fresh in-memory graph — the same shape spire-core's own seeder test
+/// A `MemoryGraphActor` over a fresh in-memory graph — the same structure spire-core's own seeder test
 /// uses. The store is removed first: `InitializeInMemory` recovers an existing snapshot, so a
 /// leftover directory would make a re-run read the previous run's graph.
 async fn spawn_graph() -> mpsc::Sender<MemoryGraphMessage> {

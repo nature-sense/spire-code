@@ -11,7 +11,7 @@ use crate::platform::{
     PlatformRust, PlatformSysroot, PlatformToolchain,
 };
 
-/// Serialize a platform definition into the registry JSON shape the knowledge
+/// Serialize a platform definition into the registry JSON structure the knowledge
 /// crate stores as a `Platform` node.
 pub fn platform_to_registry_json(p: &Platform) -> serde_json::Value {
     let mut props = serde_json::Map::new();
@@ -85,7 +85,7 @@ pub fn platform_to_registry_json(p: &Platform) -> serde_json::Value {
     }
 
     // Board family + the Rust toolchain (`os: "esp-idf"`). Both optional, so a C platform
-    // carries neither and its stored shape is unchanged.
+    // carries neither and its stored structure is unchanged.
     if let Some(family) = &p.family {
         props.insert("family".into(), serde_json::json!(family));
     }
@@ -136,7 +136,7 @@ pub fn platform_to_registry_json(p: &Platform) -> serde_json::Value {
 /// capability blocks attached, **flattened** for the seeder.
 ///
 /// The seeder lives in `spire-core`, which does not depend on this crate, so it cannot walk the
-/// registry's YAML trees; it consumes the flattened shape
+/// registry's YAML trees; it consumes the flattened structure
 /// [`crate::capability_vocabulary::seeder_input`] produces — `capabilities` as node names,
 /// `realizes`/`carries` as edge lists, `pins` passed through. Attaching the *raw* blocks
 /// ([`capability_blocks`]) instead would compile and read fine on this side while the other side
@@ -229,7 +229,7 @@ mod capability_block_tests {
         );
     }
 
-    /// The bootstrap payload carries the blocks **flattened** into the shape `spire-core`'s seeder
+    /// The bootstrap payload carries the blocks **flattened** into the structure `spire-core`'s seeder
     /// consumes — `capabilities` as names, `realizes`/`carries`/`devices` as edge/part lists — never
     /// the raw tree.
     /// A raw tree compiles and reads fine on this side while the seeder finds no array to iterate,
@@ -278,7 +278,7 @@ mod capability_block_tests {
         assert_eq!(
             blocks["devices"][0]["roles"],
             serde_json::json!(["media.camera"]),
-            "a bare `role:` is normalized to a one-role list, the shape the seeder iterates"
+            "a bare `role:` is normalized to a one-role list, the structure the seeder iterates"
         );
         assert_eq!(blocks["devices"][0]["properties"]["part"], "GC0308");
         assert!(
@@ -461,7 +461,7 @@ mod tests {
     /// stored as individual typed properties — never a nested JSON fragment, per this module's
     /// rule.
     #[test]
-    fn an_esp32_variant_round_trips_through_the_registry_shape() {
+    fn an_esp32_variant_round_trips_through_the_registry_structure() {
         let json = platform_to_registry_json(&esp32c6());
         let props = json.get("properties").expect("properties");
 
@@ -497,7 +497,7 @@ mod tests {
     /// The board's BSP is **board-scoped**, so it must survive the graph beside the chip's HAL. It
     /// is a name as the vendor's SDK writes it, not a Rust crate.
     #[test]
-    fn a_board_bsp_round_trips_through_the_registry_shape() {
+    fn a_board_bsp_round_trips_through_the_registry_structure() {
         let mut board = rpi5();
         board.bsp = Some("m5stack_core_s3".into());
 
@@ -521,7 +521,7 @@ mod tests {
         assert!(back.bsp.is_none(), "no BSP is not an empty BSP");
     }
 
-    /// A C platform carries neither field, so the shape the existing registry already holds
+    /// A C platform carries neither field, so the structure the existing registry already holds
     /// is unchanged by this work — which is what makes it safe to land.
     #[test]
     fn a_c_platform_stores_no_embeddable_properties() {

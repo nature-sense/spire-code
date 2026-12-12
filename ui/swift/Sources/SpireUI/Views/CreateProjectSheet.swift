@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 ///
 /// Not a wizard. The type was decided by the row that opened this, and asking again would be the
 /// tree of questions the flat list replaced. What is left is a name and a location — and the location
-/// is not even asked when the folder is already open, because an empty project being given a shape
+/// is not even asked when the folder is already open, because an empty project being given a structure
 /// knows where it lives. An ESP-IDF **application** is the one type whose product is a
 /// **composition**, so its first step is the `composition.spire` that *is* the design: open it,
 /// review it, and only then say what it is called, where it goes and which library it builds
@@ -23,7 +23,7 @@ struct CreateProjectSheet: View {
     /// cannot be opened for a row that has none.
     let structure: String
     /// The directory the project goes in. Folded into the root as `<location>/<name>`, except when
-    /// it is the project itself — an open, empty folder being given a shape — and then it is the
+    /// it is the project itself — an open, empty folder being given a structure — and then it is the
     /// root unchanged and the sheet stops asking.
     let fixedLocation: String?
 

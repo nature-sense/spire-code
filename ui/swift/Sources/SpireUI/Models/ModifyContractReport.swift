@@ -31,7 +31,7 @@ struct ModifyContractReport: Codable, Equatable {
         case gapsRemaining = "gaps_remaining"
     }
 
-    /// Lenient: the refusal shape carries only `success`/`error`/`output`, and a report that refuses to
+    /// Lenient: the refusal structure carries only `success`/`error`/`output`, and a report that refuses to
     /// decode would turn "no platform selected" into an unreadable error.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)

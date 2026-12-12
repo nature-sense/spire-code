@@ -3,13 +3,13 @@
 <!--
   A design note, and deliberately a **proposal**: of what is below, the contracts block itself has since
   been implemented — a `messages:` entry may declare a message **type** and its `fields`, and the parser,
-  `validate` and the scaffold are real — while the promotion of the brief's `decided` shape into that
+  `validate` and the scaffold are real — while the promotion of the brief's `decided` structure into that
   block is still to come. Where this note and `docs/composition-format.md` disagree, that file is the
   reference.
 
   It lays out the stages a composition already passes through — the brief
   (`application_spec::brief_request`), the decomposition (`docs/composition-format.md`) and the fill —
-  the contract-shaped gap between the first and the last, and one way to close it with a stage in
+  the contract-structured gap between the first and the last, and one way to close it with a stage in
   between. The three decisions taken are collected at the end.
 
   Every claim about the stages as they are today resolves under `crates/spire-code/`, so the note can be
@@ -24,7 +24,7 @@ A composition already moves through three stages, each one narrowing the last:
 | --- | --- | --- | --- |
 | 0 · the **brief** | `DesignBrief` (JSON) | the `description` read against six fixed points — `purpose`, `senses`, `acts_on`, `reacts_to`, `timing`, `missing` — each with a `said` (what the description says) and a `decided` (the reading where it is open) | structure only; the prose is not checked |
 | 1 · the **decomposition** | `composition.spire` (YAML) | names: units, mailboxes, edges, the kinds of a set, the fields of a declared type, resources, facets — plus prose `description`s carried verbatim | fully, by `validate` |
-| 2 · the **fill** | generated `struct`s and `on_message` | the actual shape and behaviour, written by hand over stubs | by the C++ compile |
+| 2 · the **fill** | generated `struct`s and `on_message` | the actual structure and behaviour, written by hand over stubs | by the C++ compile |
 
 The rule that has kept the two structural stages clean is worth stating once, because the proposal below
 only continues it: **prose is carried, never validated; structure is validated, never paraphrased.**
@@ -34,13 +34,13 @@ it; every structural field is parsed strictly and refused on the wrong type, wit
 ## The hole between stages one and two
 
 The brief already *decides the contract*. Its prompt tells the model to decide, in prose, the things a
-description leaves open — and names the message shape among them:
+description leaves open — and names the message structure among them:
 
-> Your own proposals belong here too — the look of a screen, **the shape of a message**, the numbers a
+> Your own proposals belong here too — the look of a screen, **the structure of a message**, the numbers a
 > display shows — so the person reviews a concrete decision rather than being asked for one.
 
-So the shape of a message is decided at stage 0, as prose. The decomposition (stage 1) keeps only the
-*name* — `message: Reading` — and the shape evaporates. The fill (stage 2) then re-decides the shape by
+So the structure of a message is decided at stage 0, as prose. The decomposition (stage 1) keeps only the
+*name* — `message: Reading` — and the structure evaporates. The fill (stage 2) then re-decides the structure by
 hand, in C++, inside the stub the scaffold wrote:
 
 ```cpp
@@ -60,8 +60,8 @@ Insert one stage between the decomposition and the fill, and nothing else change
   for a person to approve, not to hold structure.
 - **1 · the decomposition** — unchanged. The clean, deterministic YAML: *what exists and what talks to
   what*. Names, edges, kinds-as-names, resources, facets.
-- **2 · the contracts** — new. The **shape** of every message, declared structurally in the same file,
-  growing out of the `messages:` block that is there now. This is where the brief's `decided` shape lands.
+- **2 · the contracts** — new. The **structure** of every message, declared structurally in the same file,
+  growing out of the `messages:` block that is there now. This is where the brief's `decided` structure lands.
 - **3 · the fill** — unchanged, and narrower for it. `on_message` bodies, stage transforms, host-test
   cases. The *what* stays prose in the composition; the *how* stays code.
 
@@ -136,8 +136,8 @@ Three decisions, now all taken:
 
 Two halves of this note stand differently now. The contracts block **has landed**: a `messages:` entry may
 declare a type and its `fields`, `validate` holds the `id` and each field's `name`, and the scaffold
-writes the members and their `///` comments into the stub — so the shape a design decided survives into
+writes the members and their `///` comments into the stub — so the structure a design decided survives into
 the code instead of being re-decided in the fill. What is still a proposal is the other half: `DesignBrief`
-remains prose (`said`/`decided`), and nothing yet promotes a `decided` shape into the block, so a brief's
+remains prose (`said`/`decided`), and nothing yet promotes a `decided` structure into the block, so a brief's
 contract is still retyped by hand into `messages:`. The gap this note opened with is closing from the code
 side rather than from the brief's.

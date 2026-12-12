@@ -42,7 +42,7 @@ struct ConvertOutcome {
 
 /// A point-in-time view of the design session. Mirrors the Rust
 /// `SpecDesignState` (snake_case keys). `latest` carries the most recently
-/// accepted AppSpec (the shape `runSpecDesignCodegen` expects).
+/// accepted AppSpec (the structure `runSpecDesignCodegen` expects).
 struct SpecDesignState {
     /// "freeform" or "decided" (Rust `DesignMode`, lowercase serialized).
     let mode: String

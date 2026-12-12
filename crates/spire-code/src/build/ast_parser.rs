@@ -132,7 +132,7 @@ pub fn rust_language_config() -> LanguageConfig {
 }
 
 /// Pre-configured grammar for JavaScript / TypeScript source files
-/// (tree-sitter-typescript shares the same CST shapes for the kinds we
+/// (tree-sitter-typescript shares the same CST structures for the kinds we
 /// extract, so the JS grammar is a pragmatic parser for both).
 pub fn javascript_language_config() -> LanguageConfig {
     LanguageConfig::new(

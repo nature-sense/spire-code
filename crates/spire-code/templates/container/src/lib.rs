@@ -18,7 +18,7 @@
 //! What is left is exactly the two things this crate is:
 //!
 //! 1. **The actor system** ([`actor`]). A firmware unit is a `Message` type plus a `handle`,
-//!    deliberately the same shape as the host's `spire_actor::Actor`, which is what lets the drift
+//!    deliberately the same structure as the host's `spire_actor::Actor`, which is what lets the drift
 //!    measure read firmware the way it reads a C++ HAL implementation — a message with no handler
 //!    is a missing implementation. The runtime is injected through [`actor::Spawner`], so an
 //!    executor can swap a task and a queue underneath and nothing above it moves. Two runtimes ship
@@ -28,7 +28,7 @@
 //! 2. **Peripherals** ([`drivers`]). Devices — a strip, a shift register, a sensor — written
 //!    against those traits, so they run on any board *and* on a host fake, with no `#[cfg(board)]`
 //!    anywhere. Upstream crates remain the default for a device; these exist for the cases where
-//!    there is none, or where the driver has to be actor-shaped.
+//!    there is none, or where the driver has to be actor-structured.
 //!
 //! # Where a board's own facts live
 //!

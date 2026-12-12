@@ -115,7 +115,7 @@ component must never assume which framework it is used under.
 The choice is made **per application**, before the decomposition: the decomposition *is* the framework,
 so the two are decided together rather than one being fitted to the other. An application records the
 choice in its `CMakeLists.txt` — `set(SPIRE_APPLICATION_FRAMEWORK actors)`, or `ramen` — so no later
-reader has to deduce it from the shape of `main/`.
+reader has to deduce it from the structure of `main/`.
 
 ## How to use it
 

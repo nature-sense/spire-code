@@ -15,7 +15,7 @@ namespace __NAMESPACE__ {
 /// checksums, the byte order and the field order are the device's own; they come off its datasheet
 /// rather than out of a guess.
 ///
-/// What is fixed here is the shape, and the shape is worth keeping:
+/// What is fixed here is the structure, and the structure is worth keeping:
 ///
 ///  * it owns its **bus handle** and takes no board facts — pins, ports and addresses are the
 ///    application's to supply, because they are the board's, and a protocol that hardcodes them is

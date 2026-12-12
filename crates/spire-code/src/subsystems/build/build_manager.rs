@@ -84,7 +84,7 @@ pub struct ScaffoldSpec {
     /// `structural_files`/`fill_roots`).
     #[serde(default)]
     pub files: Vec<crate::build::ScaffoldFile>,
-    /// Structural shape the scaffold was emitted for (Hal / SingleSource /
+    /// Structure the scaffold was emitted for (Hal / SingleSource /
     /// Native). The UI uses it to label the HAL contract and per-platform
     /// implementations; the fill guard uses `fill_roots` regardless.
     #[serde(default, skip_serializing_if = "is_native_structure")]
@@ -1930,7 +1930,7 @@ impl BuildManagerActor {
     /// Dispatch a generic tool to the module that owns `build_system` by
     /// wrapping `BuildModuleMessage::CallTool`. Unwraps the module's
     /// MCP-style reply envelope (`{ result: { content, isError } }`) into a
-    /// plain JSON value so callers (project_* actors) get the same shape
+    /// plain JSON value so callers (project_* actors) get the same structure
     /// they previously received from MCP servers.
     async fn call_module_tool(
         &self,
@@ -1962,7 +1962,7 @@ impl BuildManagerActor {
             .await
             .map_err(|e| format!("Module response lost: {}", e))?;
 
-        // Modules reply with an MCP-shaped envelope; some (node/meson stubs)
+        // Modules reply with an MCP-structured envelope; some (node/meson stubs)
         // reply with a bare `{ "error": "…" }` instead.
         if let Some(err_text) = reply.get("error").and_then(|v| v.as_str()).or_else(|| {
             reply
@@ -3488,7 +3488,7 @@ executable('{project_name}-{platform}',
             // Step 3 — missing-implementation queue: compute AST coverage fresh
             // from disk (contract pure-virtual method set vs each platform's
             // out-of-class definitions). Returns the per-interface platform
-            // lists (backward-compatible `missing` shape) PLUS the per-perf
+            // lists (backward-compatible `missing` structure) PLUS the per-perf
             // platform/interface function gaps for the UI + LLM fill action.
             "hal_missing_impls" => {
                 let root = args
@@ -3685,7 +3685,7 @@ executable('{project_name}-{platform}',
             }
 
             // Adding a **component** to an ESP-IDF component library: its skeleton, as a stub whose
-            // code the model fills in. The **kind** is stated by the caller and decides the shape —
+            // code the model fills in. The **kind** is stated by the caller and decides the structure —
             // a `driver` is a device on a bus and gets a seam, a `library` is pure code and gets a
             // plain unit test. A `bus` is required only for a driver, and means nothing for a
             // library: a bus passed for a library would be a contract that lies.
@@ -4351,7 +4351,7 @@ executable('{project_name}-{platform}',
             t("hal_fill_apply", "Apply a HAL gap-fill plan (write the concrete implementation files).",
               serde_json::json!({ "root": { "type": "string" }, "plan": { "type": "array" } }), &["root", "plan"]),
             // ESP-IDF component library: the two operations that grow and shrink it.
-            t("idf_add_component", "Add a component to an ESP-IDF component library: its skeleton, as a typed stub whose code the model fills in. The kind is stated and decides the shape — a `driver` (a device on a bus) gets a bus seam, a fake bus and a host-test harness, and its protocol is written from the device's datasheet; a `library` (pure code: an algorithm, a filter, a codec) gets a plain unit test and no bus at all.",
+            t("idf_add_component", "Add a component to an ESP-IDF component library: its skeleton, as a typed stub whose code the model fills in. The kind is stated and decides the structure — a `driver` (a device on a bus) gets a bus seam, a fake bus and a host-test harness, and its protocol is written from the device's datasheet; a `library` (pure code: an algorithm, a filter, a codec) gets a plain unit test and no bus at all.",
               serde_json::json!({
                   "root": { "type": "string", "description": "The component library directory (the project whose CMakeLists.txt says `set(SPIRE_PROJECT_STRUCTURE idf_library)`)" },
                   "name": { "type": "string", "description": "The component, e.g. sps30 or moving_average — becomes the component directory, its namespace and its class; for a driver, the device it speaks to" },
@@ -4600,7 +4600,7 @@ impl Actor for BuildEventLogActor {
 ///
 /// The second C++ generator: `hal_add_target` and `hal_add_platform` write a `<stem>_stub.cpp` per
 /// contract interface and wire `hal/meson.build`, with nothing between the write and the report. The
-/// spine's shape fits exactly, and this artifact supplies the two C++-specific halves:
+/// spine's structure fits exactly, and this artifact supplies the two C++-specific halves:
 ///
 /// - **gate** — every stub that landed must parse, checked with the same `tree-sitter-cpp` CST the
 ///   HAL analyzer uses. A stub that does not parse is one the analyzer cannot see either, so the
@@ -4671,7 +4671,7 @@ mod tests {
     /// `ScaffoldSpec.design_warning` is read by the Swift model *by name*
     /// (`Models/ScaffoldSpec.swift`) with `decodeIfPresent`, so a renamed or dropped key is not an
     /// error there — it is a banner that never appears, which is exactly the silence this field exists
-    /// to end. So the wire shape is pinned here instead: snake_case, and absent when there is nothing
+    /// to end. So the wire structure is pinned here instead: snake_case, and absent when there is nothing
     /// to say.
     #[test]
     fn a_scaffold_report_crosses_the_wire_under_the_key_the_wizard_reads() {

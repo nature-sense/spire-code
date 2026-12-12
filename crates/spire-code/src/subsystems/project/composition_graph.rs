@@ -38,7 +38,7 @@ mod tests {
     }
 
     #[test]
-    fn pm25_decomposes_into_the_expected_shape() {
+    fn pm25_decomposes_into_the_expected_structure() {
         let g = decompose(&pm25());
         assert_eq!(
             g.nodes.len(),
@@ -133,10 +133,10 @@ mod tests {
         assert_eq!(reconstruct(&g).expect("reconstruct"), spec);
     }
 
-    /// A design whose actor receives a **declared message type** — the shape stated, not left to the fill.
+    /// A design whose actor receives a **declared message type** — the structure stated, not left to the fill.
     const DECLARED_READING: &str = r#"{
       "framework": "actors",
-      "justification": "a reading whose shape the design states rather than leaving to the fill",
+      "justification": "a reading whose structure the design states rather than leaving to the fill",
       "board": { "chip": "esp32s3", "bsp": "m5stack_core_s3" },
       "messages": [
         { "id": "Reading",
@@ -185,7 +185,7 @@ mod tests {
         assert_eq!(fields[0]["name"], "pm_2_5");
         assert_eq!(fields[0]["type"], "uint16");
         assert_eq!(fields[0]["description"], "PM2.5 as a raw count");
-        // A type carries no kinds, and a set carries no fields: the two shapes never share a node.
+        // A type carries no kinds, and a set carries no fields: the two structures never share a node.
         assert_eq!(prop_list(node, P_KINDS), Vec::<String>::new());
 
         assert_eq!(reconstruct(&g).expect("reconstruct"), spec);

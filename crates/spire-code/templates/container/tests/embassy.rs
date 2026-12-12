@@ -8,7 +8,7 @@
 //! only way to know the channel keeps that promise is to fill one and look.
 //!
 //! The other half is [`run`], driven here by hand — one poll, one `try_send`, one poll — so the
-//! assertions are about the loop's *shape*: it parks when the channel is empty (it does not spin),
+//! assertions are about the loop's *structure*: it parks when the channel is empty (it does not spin),
 //! and it handles exactly one message per receive, in order.
 
 use std::cell::RefCell;

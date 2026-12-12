@@ -138,13 +138,13 @@ struct UnitEditSheet: View {
 
     /// The design states what a unit **is** — its message, its state, its peers, the values on its
     /// edges — and, when the person wrote one, a sentence about what it does. So an empty box means
-    /// nothing is invented: the design's shape is kept and the component's `TODO`s stay. A box that
+    /// nothing is invented: the design's structure is kept and the component's `TODO`s stay. A box that
     /// started from the design's sentence says so, because that sentence is not the person's.
     private var descriptionHint: String {
         if described.isEmpty {
             return "What this unit does with what it receives or pulls — the part the design cannot "
                  + "supply. Left empty, nothing is invented: the component keeps its TODOs and the "
-                 + "design's shape is unchanged."
+                 + "design's structure is unchanged."
         }
         if prefilled {
             return "Prefilled from the design's own words for this unit — its description and the "

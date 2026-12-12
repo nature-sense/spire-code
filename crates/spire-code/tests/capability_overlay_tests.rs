@@ -9,7 +9,7 @@
 //! `sensing.pressure`, which the embedded grammar deliberately does not carry (it has `imu` and
 //! `temperature`, not a pressure sensor), is **absent** while no file exists, **present** once the
 //! overlay is installed, **absent again** when the file is deleted, and still absent when a file
-//! that tries to *re-shape* rather than add is refused whole.
+//! that tries to *change the structure of* rather than add is refused whole.
 //!
 //! Absent **first**, which is the ordering that makes the middle step mean anything: a catalogue
 //! that already carried the name would satisfy the installed step alone and prove nothing.
@@ -25,7 +25,7 @@ use spire_actor::ActorSystem;
 use spire_code::actors::{CoordinatorActor, CoordinatorMessage};
 use spire_code::capability_overlay;
 
-/// Scopes `$SPIRE_VOCABULARY_FILE` to a fixture and restores it on drop — the shape
+/// Scopes `$SPIRE_VOCABULARY_FILE` to a fixture and restores it on drop — the structure
 /// `capability_profile_tests.rs` uses for the store directories.
 struct VocabularyFileGuard {
     previous: Option<String>,
@@ -147,7 +147,7 @@ async fn a_capability_name_a_person_adds_reaches_the_catalogue_and_leaving_the_f
         "a deleted overlay left its name in force: {deleted}"
     );
 
-    // ── 4. A file that re-shapes instead of adding is refused whole ──
+    // ── 4. A file that change the structure ofs instead of adding is refused whole ──
     // `pressure` as a bare word is not a capability: a capability is presence *with its details*.
     // The refusal leaves the grammar exactly as it was — the floor, with the name absent.
     std::fs::write(&overlay, "categories:\n  sensing:\n    pressure: 3\n").expect("write");
@@ -158,7 +158,7 @@ async fn a_capability_name_a_person_adds_reaches_the_catalogue_and_leaving_the_f
                 .any(|refusal| refusal.contains("sensing.pressure")),
             "the refusal does not name the line a person has to fix: {refusals:?}"
         ),
-        other => panic!("a shape-less capability was accepted: {other:?}"),
+        other => panic!("a structure-less capability was accepted: {other:?}"),
     }
     let refused = catalogue().await;
     assert!(

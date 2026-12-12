@@ -32,7 +32,7 @@ Three phases, with a **fixed 100 ms** gap (`si7021.c:48`, applied `:99`):
 So it is **two I²C transactions with a sleep between**, not one `bus_write_read`: the command and
 the reply are separate exchanges, and the wait is the device's.
 
-## Reply shape
+## Reply structure
 
 - bytes 0–1 are the raw value, **big-endian**: `buf[0] << 8 | buf[1]` (`si7021.c:106`);
 - byte 2 is the checksum over those two bytes (`si7021.c:108`);

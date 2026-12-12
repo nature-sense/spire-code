@@ -1,8 +1,8 @@
 # Device wisdom corpus: **esp-dl** (espressif/esp-dl) — the on-device inference
 # runtime, and the one corpus an application that runs a *model* cannot do
-# without. A detector on this platform is a fixed shape: a camera, an image
+# without. A detector on this platform is a fixed structure: a camera, an image
 # preprocessor, a `.espdl` model, and a postprocessor that turns tensors into
-# boxes. Every part of that shape is written down in this tree and nowhere else —
+# boxes. Every part of that structure is written down in this tree and nowhere else —
 # not in a datasheet, not in the BSP.
 #
 # Scoped deliberately, and every pattern below was checked against the real tree
@@ -18,7 +18,7 @@
 #     `detect`, `classification`, `recognition`, `image` — and `esp-dl/fbs_loader/`
 #     is how a model file is opened.
 #   * `examples/*/main/*.cpp` — **how it is driven**. The `app_main.cpp` of an
-#     example is the only place the call shape is written down: load a model,
+#     example is the only place the call structure is written down: load a model,
 #     configure the detector, run it on a frame, read the boxes. Its `README.md`
 #     says which model and which chip it is for.
 #   * `models/README.md` and the `*.md` under it — the **catalogue**: which

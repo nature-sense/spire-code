@@ -21,7 +21,7 @@
 #     structured half of "what exists", and the cheapest way for a plan to
 #     discover that a driver for a device is already here and which bus it wants.
 #   * `examples/*/default/main/*.c` — how each driver is **actually driven**. A
-#     call shape is usually visible here and nowhere else.
+#     call structure is usually visible here and nowhere else.
 #   * `README.md`, `FAQ.md`, `Metadata.md`, `Porting.md` — the library's own
 #     prose: how it is installed, what the `.eil.yml` fields mean, how a driver
 #     is composed into an application, and the mistakes people make.

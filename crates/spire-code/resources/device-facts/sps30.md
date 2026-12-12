@@ -31,7 +31,7 @@ Delays after a write, in **ms**: start **20**, stop **20**, clear status **5**, 
 `sps30_wake_up_sequence` sends wake-up **twice** — a wake-up to an awake device is ignored and the first
 pulse may be swallowed, so one is not enough.
 
-## Reply shape
+## Reply structure
 
 Each 16-bit word is followed by its CRC; `sensirion_i2c_read_data_inplace` reads words **with** their
 CRCs, verifies each, and compacts in place — the caller holds plain big-endian words.

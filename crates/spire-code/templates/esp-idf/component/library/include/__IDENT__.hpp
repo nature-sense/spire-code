@@ -15,7 +15,7 @@ namespace __NAMESPACE__ {
 /// a component like this needs no seam and no fake: its host test is an ordinary unit test, and it
 /// runs anywhere.
 ///
-/// What is fixed is the shape, and the shape is worth keeping:
+/// What is fixed is the structure, and the structure is worth keeping:
 ///
 ///  * it is **pure**: the same inputs give the same outputs, and it holds no global mutable state, so
 ///    two callers cannot interfere and a test needs no setup;

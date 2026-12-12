@@ -60,7 +60,7 @@ pub fn build_errors_from(diags: &[RawDiagnostic]) -> ErrorsByFile {
     out
 }
 
-/// Warning lines grouped by file (same shape as [`ErrorsByFile`]).
+/// Warning lines grouped by file (same structure as [`ErrorsByFile`]).
 pub type WarningsByFile = ErrorsByFile;
 
 /// Warning tags that are mechanically safe to fix automatically.

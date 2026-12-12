@@ -414,7 +414,7 @@ impl CargoBuildModule {
         dependencies.sort_by(|a, b| a.name.cmp(&b.name));
         dependencies.dedup_by(|a, b| a.name == b.name && a.version == b.version);
 
-        // SpireApp shape: a Cargo workspace that depends on the Spire framework
+        // SpireApp structure: a Cargo workspace that depends on the Spire framework
         // (spire-actor + spire-core in [workspace.dependencies]) and carries the
         // host SwiftUI companion app under ui/swift.
         let structure = if is_workspace
@@ -431,7 +431,7 @@ impl CargoBuildModule {
             spire_core::build_types::ProjectStructure::default()
         };
 
-        // Named slices for the SpireApp shape: `core` (the Rust crate) and `ui`
+        // Named slices for the SpireApp structure: `core` (the Rust crate) and `ui`
         // (the SwiftUI app). Sibling domains, not platform×common like HAL.
         let domains: Vec<spire_core::build_types::ProjectDomain> =
             if structure == spire_core::build_types::ProjectStructure::SpireApp {
@@ -746,7 +746,7 @@ impl CargoBuildModule {
 }
 
 /// Walk up from a Cargo crate directory to find the workspace root and parse
-/// True when a workspace manifest declares the embedded-HAL shape.
+/// True when a workspace manifest declares the embedded-HAL structure.
 ///
 /// ```toml
 /// [workspace.metadata.spire]

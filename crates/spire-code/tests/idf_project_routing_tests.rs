@@ -254,7 +254,7 @@ async fn a_designed_application_states_its_framework_and_carries_its_decompositi
         parse_spec(&carried.content).expect("and it is the spec that was approved"),
         designed
     );
-    // A reader who wonders why `main/` is shaped the way it is should be one file away from the answer.
+    // A reader who wonders why `main/` is structured the way it is should be one file away from the answer.
     let readme = out
         .files
         .iter()
@@ -322,7 +322,7 @@ async fn a_designed_application_states_its_framework_and_carries_its_decompositi
 
     // The **library** states none and carries none: it is built against nothing, belongs to neither
     // framework, and a library that claimed an application's decomposition would be claiming its
-    // product's shape.
+    // product's structure.
     let library = scaffold(&bm_tx, "sensors", ProjectStructure::IdfLibrary, None, None)
         .await
         .expect("the library scaffolds");

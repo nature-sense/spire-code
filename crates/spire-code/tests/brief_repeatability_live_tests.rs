@@ -49,7 +49,7 @@
 //! the description read against the **six points** ([`BRIEF_POINTS`]), each with what the text said and
 //! what the model decided where it said nothing, plus at most [`BRIEF_FORK_CEILING`] **forks** for the
 //! decisions that would change what the application is given. With no count left for a model to choose,
-//! the property below is that the *shape* is identical every run: the same six points, the same cells
+//! the property below is that the *structure* is identical every run: the same six points, the same cells
 //! decided, and nothing to pick for a description that settles everything.
 
 use spire_actor::ActorSystem;

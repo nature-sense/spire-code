@@ -3,7 +3,7 @@
 
 //! The **application spec** — what an application *is*, decided before any of it is written.
 //!
-//! An application is not assembled out of parts whose shape somebody already knows. It is a
+//! An application is not assembled out of parts whose structure somebody already knows. It is a
 //! **composition**: a few units of work — drivers and pure algorithms, which are framework-agnostic —
 //! arranged into loops, messages and wiring, which is the application's own. Deciding that
 //! arrangement is the **composition**, and this module is its artifact: a typed spec a person writes
@@ -33,9 +33,9 @@
 //!
 //! # The framework comes first, and it is derived rather than guessed
 //!
-//! The framework shapes everything downstream — the `main/` template, the decomposition idiom, the
+//! The framework structures everything downstream — the `main/` template, the decomposition idiom, the
 //! prompts — so it is decided before the decomposition. It is best **derived from the description and
-//! confirmed**, not picked blind, because the shape of the decomposition *is* the framework:
+//! confirmed**, not picked blind, because the structure of the decomposition *is* the framework:
 //!
 //! * **human timescale, interactive, command/event-driven → [`ApplicationFramework::Actors`]** — a
 //!   touch screen, a menu, a reading that updates once a second, a device that reacts to commands and
@@ -163,7 +163,7 @@ pub mod examples {
     /// given. It never names a board, a resource or a wiring edge, which is exactly the line the brief is
     /// drawn along.
     ///
-    /// [`LOGGER_BRIEF`] is its counterpart: the same shape with one genuine decision left open, which is
+    /// [`LOGGER_BRIEF`] is its counterpart: the same structure with one genuine decision left open, which is
     /// what a `forks` entry is for.
     pub const PM25_BRIEF: &str = r#"
     {
@@ -183,7 +183,7 @@ pub mod examples {
     "#;
 
     /// **The data logger's brief**: a description that leaves one real decision open — **where the
-    /// readings go** — so it is the shape a `forks` entry exists for. The two answers need different
+    /// readings go** — so it is the structure a `forks` entry exists for. The two answers need different
     /// capabilities (`storage.sd` against `radio.wifi`) and different units, which is exactly the test a
     /// fork has to pass: if the answer would not change what the application is given, the brief decides
     /// it and says so in `decided` instead of offering it.
@@ -320,7 +320,7 @@ mod tests {
     }
 
     #[test]
-    fn a_message_set_is_held_to_its_own_shape() {
+    fn a_message_set_is_held_to_its_own_structure() {
         // One kind is not a set: `message: <kind>` says the same thing without a `std::variant`.
         refused(
             &refusal(
@@ -373,12 +373,12 @@ mod tests {
         );
     }
 
-    /// A design that **states a message's shape**: the reading an actor receives, declared with the fields
+    /// A design that **states a message's structure**: the reading an actor receives, declared with the fields
     /// that cross the edge. Everything else is the smallest thing that validates, so each fault below is
     /// the one line it breaks.
     const DECLARED_READING: &str = r#"{
       "framework": "actors",
-      "justification": "a reading whose shape the design states rather than leaving to the fill",
+      "justification": "a reading whose structure the design states rather than leaving to the fill",
       "board": { "chip": "esp32s3", "bsp": "m5stack_core_s3" },
       "resources": [
         { "name": "sensor", "role": "sensing.particulate", "via": "library", "bus": "i2c" }
@@ -442,7 +442,7 @@ mod tests {
     }
 
     #[test]
-    fn a_declared_message_is_held_to_its_own_shape() {
+    fn a_declared_message_is_held_to_its_own_structure() {
         // A field's name becomes a member of the generated `struct`, so it has to be one name C++ takes —
         // and a bare identifier is the one thing about a field the schema can check.
         refused(
@@ -754,7 +754,7 @@ mod tests {
                 "{bsp} is a board"
             );
         }
-        // And a well-formed name for a board that does not exist still passes: shape is not existence,
+        // And a well-formed name for a board that does not exist still passes: structure is not existence,
         // which is what a picker over the board catalogue would be for.
         assert!(board_from_json(&json!({ "chip": "esp32s3", "bsp": "m5stack/cores3" })).is_ok());
     }
@@ -1006,7 +1006,7 @@ mod tests {
         );
     }
 
-    /// The other half of the shape: a description that leaves one real decision open comes back with a
+    /// The other half of the structure: a description that leaves one real decision open comes back with a
     /// **fork** whose alternatives carry the capabilities they would add — and it is a valid brief as it
     /// stands, because a fork is an answer rather than a failure to answer.
     #[test]
@@ -1102,7 +1102,7 @@ mod tests {
 
     #[test]
     fn the_brief_request_never_asks_for_an_appearance() {
-        // The next failure after the hardware one, and the same shape: given a description that names a
+        // The next failure after the hardware one, and the same structure: given a description that names a
         // screen, the model asked the person how the UI should look and which icons to use. A look is
         // the model's to propose, not a requirement to extract, so the brief is told to decide it.
         let request = brief_request("a PM2.5 meter with a touch screen");
@@ -1176,7 +1176,7 @@ mod tests {
             );
         }
 
-        // Nothing in the request offers the old shape: no `gaps` key, and so no count for a person to
+        // Nothing in the request offers the old structure: no `gaps` key, and so no count for a person to
         // read as a score.
         assert!(
             !request.contains("\"gaps\""),
@@ -1861,7 +1861,7 @@ mod tests {
         }
 
         /// The declared set with one fault written into it, at the point the fault belongs to — the same
-        /// shape [`refusal`] uses, against the spec that has the block.
+        /// structure [`refusal`] uses, against the spec that has the block.
         fn rewritten(from: &str, to: &str) -> Vec<String> {
             refusal(&declared(), from, to)
         }
@@ -2062,7 +2062,7 @@ mod tests {
 
     /// The **assigned composition** the Swift actor-assignment step writes — an `actors` spec with the
     /// driver components the declared resources imply. It is a fixture because it is the *contract*:
-    /// the step is only allowed to emit this shape, so a spec it would produce has to validate here.
+    /// the step is only allowed to emit this structure, so a spec it would produce has to validate here.
     fn assigned_composition() -> &'static str {
         r#"
         {
@@ -2082,7 +2082,7 @@ mod tests {
         "#
     }
 
-    /// The shape the Swift actor step writes — board, the resources and the drivers they imply, the
+    /// The structure the Swift actor step writes — board, the resources and the drivers they imply, the
     /// actors that own them, and the edges "sends to" states — validates with no complaints. This is
     /// the seam the UI's live rules mirror: if the two ever disagree, this fixture is the one the core
     /// actually reads.
